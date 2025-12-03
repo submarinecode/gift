@@ -19,7 +19,7 @@ export default function CreatePage() {
   const videoRef = useRef<HTMLVideoElement>(null)
 
   const preview = useMemo(() => (
-    <div className="scale-90 sm:scale-110">
+    <div className="scale-75 sm:scale-110">
       <GiftBox wrapperColor={wrapperColor} ribbonColor={ribbonColor} size={280} />
     </div>
   ), [wrapperColor, ribbonColor])
@@ -234,7 +234,7 @@ export default function CreatePage() {
   }, [handleImage])
 
   return (
-    <div className="flex h-screen overflow-hidden items-center justify-center p-4 sm:p-6">
+    <div className="flex min-h-screen md:h-screen md:overflow-hidden items-center justify-center p-4 sm:p-6">
       <div className="mx-auto max-w-7xl w-full">
         <div className="mb-3 sm:mb-4">
           <Logo />
@@ -251,16 +251,21 @@ export default function CreatePage() {
           <div className="space-y-2">
             <label className="text-sm sm:text-base text-neutral-700 font-semibold block">Add a picture</label>
             {imageB64 ? (
-              <label ref={imageUploadRef} className="block cursor-pointer">
-                <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[150px] flex items-center justify-center">
+              <div className="relative">
+                <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 text-center relative min-h-[150px] flex items-center justify-center">
                   <div className="w-full h-full">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={imageB64} alt="Preview" className="max-w-full max-h-[200px] mx-auto rounded-lg object-contain" />
-                    <span className="text-xs text-green-600 mt-2 block">✓ Image loaded - Click to change</span>
+                    <button
+                      type="button"
+                      onClick={() => setImageB64('')}
+                      className="text-xs text-red-600 hover:text-red-700 mt-2 block underline"
+                    >
+                      Click to remove
+                    </button>
                   </div>
                 </div>
-                <input type="file" accept="image/*" onChange={(e)=>handleImage(e.target.files?.[0]||undefined)} className="hidden" />
-              </label>
+              </div>
             ) : (
               <div className="grid grid-cols-2 gap-2">
                 <label ref={imageUploadRef} className="block cursor-pointer">
