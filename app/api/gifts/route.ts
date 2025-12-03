@@ -80,12 +80,14 @@ export async function POST(req: NextRequest) {
     await kvSet(`gift:${id}`, gift, ttl)
 
     // Verify the gift was stored (helps catch race conditions, especially on first request)
-    const storedGift = await kvGet<Gift>(`gift:${id}`)
+    let storedGift = await kvGet<Gift>(`gift:${id}`)
     if (!storedGift) {
       // Retry once if storage failed
-      await kvSet(`gift:${id}`, gift)
-      const retryGift = await kvGet<Gift>(`gift:${id}`)
-      if (!retryGift) {
+      await kvSet(`gift:${id}`, gift, ttl)
+      // Small delay to ensure KV has processed
+      await new Promise(resolve => setTimeout(resolve, 100))
+      storedGift = await kvGet<Gift>(`gift:${id}`)
+      if (!storedGift) {
         console.error('Failed to store gift after retry:', id)
         return NextResponse.json({ error: 'Failed to store gift' }, { status: 500 })
       }

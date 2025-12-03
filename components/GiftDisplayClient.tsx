@@ -6,6 +6,7 @@ import UnwrapAnimation from './UnwrapAnimation'
 import LinkEmbed from './LinkEmbed'
 import AudioPlayer from './AudioPlayer'
 import HangmanGame from './HangmanGame'
+import CircularTimer from './CircularTimer'
 import { Gift } from '@/lib/types'
 
 interface GiftDisplayClientProps {
@@ -13,18 +14,49 @@ interface GiftDisplayClientProps {
 }
 
 export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
-  const [opened, setOpened] = useState(false)
+  const [opened, setOpened] = useState(gift.opened || false)
+  const [localOpenedAt, setLocalOpenedAt] = useState<string | null>(gift.openedAt || null)
   const [bombTimeLeft, setBombTimeLeft] = useState<number | null>(null)
   const [hasExploded, setHasExploded] = useState(false)
+  const [hoursTimeLeft, setHoursTimeLeft] = useState<number | null>(null)
   const bombTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const hoursTimerRef = useRef<NodeJS.Timeout | null>(null)
 
   // Check if gift expired (24h)
   const isExpired = gift.expiresAt && new Date(gift.expiresAt).getTime() < Date.now()
 
-  // Handle bomb countdown
+  // Handle 24h countdown timer
   useEffect(() => {
-    if (gift.expirationType === '1m' && gift.opened && gift.openedAt && !hasExploded) {
-      const openedTime = new Date(gift.openedAt).getTime()
+    if (gift.expirationType === '24h' && gift.expiresAt && !isExpired) {
+      const updateHoursTimer = () => {
+        const now = Date.now()
+        const expiresAt = new Date(gift.expiresAt!).getTime()
+        const remaining = Math.max(0, Math.floor((expiresAt - now) / 1000))
+        setHoursTimeLeft(remaining)
+        
+        if (remaining <= 0) {
+          if (hoursTimerRef.current) {
+            clearInterval(hoursTimerRef.current)
+            hoursTimerRef.current = null
+          }
+        }
+      }
+      
+      updateHoursTimer()
+      hoursTimerRef.current = setInterval(updateHoursTimer, 1000)
+      
+      return () => {
+        if (hoursTimerRef.current) {
+          clearInterval(hoursTimerRef.current)
+        }
+      }
+    }
+  }, [gift.expirationType, gift.expiresAt, isExpired])
+
+  // Handle bomb countdown - check on mount and when opened
+  useEffect(() => {
+    if (gift.expirationType === '1m' && opened) {
+      const openedTime = localOpenedAt ? new Date(localOpenedAt).getTime() : Date.now()
       const now = Date.now()
       const elapsed = Math.floor((now - openedTime) / 1000)
       const timeLeft = 60 - elapsed
@@ -34,6 +66,10 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
         setBombTimeLeft(0)
       } else {
         setBombTimeLeft(timeLeft)
+        // Clear any existing timer
+        if (bombTimerRef.current) {
+          clearInterval(bombTimerRef.current)
+        }
         bombTimerRef.current = setInterval(() => {
           const currentElapsed = Math.floor((Date.now() - openedTime) / 1000)
           const currentTimeLeft = 60 - currentElapsed
@@ -57,10 +93,13 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
         clearInterval(bombTimerRef.current)
       }
     }
-  }, [gift.expirationType, gift.opened, gift.openedAt, hasExploded])
+  }, [gift.expirationType, localOpenedAt, opened])
 
   const handleOpenGift = async () => {
     if (opened) return
+    const openedAtTime = new Date().toISOString()
+    setLocalOpenedAt(openedAtTime)
+    setOpened(true)
     try {
       await fetch(`/api/gifts/${gift.id}`, {
         method: 'POST',
@@ -68,7 +107,6 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
         body: JSON.stringify({ action: 'open' }),
       })
     } catch {}
-    setOpened(true)
   }
 
 
@@ -109,8 +147,29 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
     )
   }
 
+  // Calculate timer props
+  const showBombTimer = gift.expirationType === '1m' && opened && bombTimeLeft !== null && bombTimeLeft > 0 && !hasExploded
+  const showHoursTimer = gift.expirationType === '24h' && hoursTimeLeft !== null && hoursTimeLeft > 0 && !isExpired
+
   return (
     <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
+      {/* Circular timer in top right */}
+      {showBombTimer && (
+        <CircularTimer 
+          totalSeconds={60} 
+          remainingSeconds={bombTimeLeft} 
+          size={70}
+          strokeWidth={5}
+        />
+      )}
+      {showHoursTimer && (
+        <CircularTimer 
+          totalSeconds={24 * 60 * 60} 
+          remainingSeconds={hoursTimeLeft} 
+          size={70}
+          strokeWidth={5}
+        />
+      )}
       <UnwrapAnimation
         wrapperColor={gift.wrapperColor}
         ribbonColor={gift.ribbonColor}
@@ -118,8 +177,8 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
         content={
           <div className="space-y-4 sm:space-y-6 text-center px-2 sm:px-0">
             {/* Bomb countdown timer */}
-            {gift.expirationType === '1m' && opened && bombTimeLeft !== null && (
-              <div className="glass rounded-xl p-4 border-2 border-red-400 bg-red-50/20">
+            {gift.expirationType === '1m' && opened && bombTimeLeft !== null && bombTimeLeft > 0 && (
+              <div className="glass rounded-xl p-4 border-2 border-red-400 bg-red-50/20 mb-4">
                 <div className="flex items-center justify-center gap-2 mb-2">
                   <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />

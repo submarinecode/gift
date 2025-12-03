@@ -395,48 +395,48 @@ export default function CreatePage() {
               <button
                 type="button"
                 onClick={() => setExpirationType('permanent')}
-                className={`flex-1 glass rounded-xl p-3 border-2 border-solid transition-colors ${
+                className={`flex-1 glass rounded-xl p-2 border-2 transition-colors ${
                   expirationType === 'permanent'
-                    ? 'border-[var(--present-orange)] bg-[var(--present-orange)]/10'
-                    : 'border-neutral-300 hover:border-[var(--present-orange)]'
+                    ? '!border-[var(--present-orange)]'
+                    : '!border-neutral-300 hover:!border-[var(--present-orange)]'
                 }`}
               >
-                <div className="flex flex-col items-center gap-1">
-                  <span className="text-2xl">∞</span>
+                <div className="flex flex-col items-center gap-0.5">
+                  <span className="text-xl">∞</span>
                   <span className="text-xs text-neutral-700 font-semibold">Permanent</span>
                 </div>
               </button>
               <button
                 type="button"
                 onClick={() => setExpirationType('24h')}
-                className={`flex-1 glass rounded-xl p-3 border-2 border-solid transition-colors ${
+                className={`flex-1 glass rounded-xl p-2 border-2 transition-colors ${
                   expirationType === '24h'
-                    ? 'border-[var(--present-orange)] bg-[var(--present-orange)]/10'
-                    : 'border-neutral-300 hover:border-[var(--present-orange)]'
+                    ? '!border-[var(--present-orange)]'
+                    : '!border-neutral-300 hover:!border-[var(--present-orange)]'
                 }`}
               >
-                <div className="flex flex-col items-center gap-1">
-                  <svg className="w-6 h-6 text-neutral-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="flex flex-col items-center gap-0.5">
+                  <svg className="w-5 h-5 text-neutral-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
-                  <span className="text-xs text-neutral-700 font-semibold">24h</span>
+                  <span className="text-xs text-neutral-700 font-semibold">Temporary</span>
                   <span className="text-xs text-neutral-600">Lasts 24 hours</span>
                 </div>
               </button>
               <button
                 type="button"
                 onClick={() => setExpirationType('1m')}
-                className={`flex-1 glass rounded-xl p-3 border-2 border-solid transition-colors ${
+                className={`flex-1 glass rounded-xl p-2 border-2 transition-colors ${
                   expirationType === '1m'
-                    ? 'border-[var(--present-orange)] bg-[var(--present-orange)]/10'
-                    : 'border-neutral-300 hover:border-[var(--present-orange)]'
+                    ? '!border-[var(--present-orange)]'
+                    : '!border-neutral-300 hover:!border-[var(--present-orange)]'
                 }`}
               >
-                <div className="flex flex-col items-center gap-1">
-                  <svg className="w-6 h-6 text-neutral-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="flex flex-col items-center gap-0.5">
+                  <svg className="w-5 h-5 text-neutral-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                   </svg>
-                  <span className="text-xs text-neutral-700 font-semibold">1m</span>
+                  <span className="text-xs text-neutral-700 font-semibold">Secret Spy Mode</span>
                   <span className="text-xs text-neutral-600">Destructs after reading</span>
                 </div>
               </button>
@@ -540,7 +540,7 @@ export default function CreatePage() {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm sm:text-base text-neutral-700 font-semibold block">Add a hangman puzzle (optional)</label>
+            <label className="text-sm sm:text-base text-neutral-700 font-semibold block">Add a hangman puzzle</label>
             {hangmanWord ? (
               <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300">
                 <p className="text-sm text-neutral-700 mb-2">Word/Phrase: <span className="font-semibold">{hangmanWord}</span></p>
@@ -570,7 +570,7 @@ export default function CreatePage() {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm sm:text-base text-neutral-700 font-semibold">Link (optional)</label>
+            <label className="text-sm sm:text-base text-neutral-700 font-semibold">Link</label>
             <input
               type="url"
               value={link}
@@ -615,7 +615,7 @@ export default function CreatePage() {
 
           {showHangmanModal && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-              <div className="glass rounded-2xl p-6 max-w-lg w-full">
+              <div className="bg-white rounded-2xl p-6 max-w-lg w-full shadow-xl">
                 <h3 className="text-xl font-bold text-neutral-800 mb-4">Create Hangman Puzzle</h3>
                 <div className="space-y-4">
                   <div>
@@ -627,7 +627,7 @@ export default function CreatePage() {
                       value={hangmanWord}
                       onChange={(e) => setHangmanWord(e.target.value)}
                       placeholder="Enter word or phrase..."
-                      className="glass w-full rounded-xl p-3 text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50"
+                      className="w-full rounded-xl p-3 text-base text-neutral-800 bg-neutral-50 border-2 border-neutral-300 focus:outline-none focus:border-[var(--present-orange)]"
                       autoFocus
                     />
                     <p className="text-xs text-neutral-500 mt-2">
