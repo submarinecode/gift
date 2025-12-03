@@ -1,7 +1,12 @@
 import { kv as vercelKV } from '@vercel/kv'
 
-// Simple dev fallback if KV env vars are not present
-const hasKV = !!(process.env.KV_URL || process.env.KV_REST_API_URL) && !!process.env.KV_REST_API_TOKEN
+// Check if KV environment variables are present
+// Vercel KV uses KV_REST_API_URL and KV_REST_API_TOKEN
+const hasKV = !!(process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN)
+
+// In production (Vercel), we should use KV, not memory fallback
+const isProduction = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production'
+const isLocalDev = !isProduction
 
 let kv: typeof vercelKV | undefined
 
@@ -9,11 +14,19 @@ if (hasKV) {
   try {
     kv = vercelKV
   } catch (error) {
-    console.warn('Failed to initialize KV, using memory fallback:', error)
+    console.error('Failed to initialize KV:', error)
+    if (isProduction) {
+      throw new Error('KV initialization failed in production. Please check your Vercel KV configuration.')
+    }
   }
+} else if (isProduction) {
+  // In production without KV, we should fail loudly
+  console.error('KV environment variables not found in production!')
+  console.error('Required: KV_REST_API_URL and KV_REST_API_TOKEN')
+  throw new Error('Vercel KV is not configured. Please set KV_REST_API_URL and KV_REST_API_TOKEN in your Vercel project settings.')
 }
 
-// Minimal in-memory fallback to enable local dev without KV
+// Minimal in-memory fallback ONLY for local development
 interface MemoryEntry {
   value: unknown
   expiresAt?: number // timestamp in milliseconds
@@ -36,8 +49,18 @@ export async function kvSet<T>(key: string, value: T, ttlSeconds?: number): Prom
       }
       return
     } catch (error) {
-      console.warn('KV set failed, falling back to memory:', error)
+      console.error('KV set failed:', error)
+      if (isProduction) {
+        throw error
+      }
+      // Only fall back to memory in local dev
+      console.warn('Falling back to memory storage (local dev only)')
     }
+  }
+  
+  // Only use memory fallback in local development
+  if (!isLocalDev) {
+    throw new Error('Storage unavailable: KV not configured and not in local development mode')
   }
   
   // Store in memory with expiration timestamp if TTL is provided
@@ -47,7 +70,21 @@ export async function kvSet<T>(key: string, value: T, ttlSeconds?: number): Prom
 
 export async function kvGet<T>(key: string): Promise<T | null> {
   if (kv) {
-    return (await kv.get(key)) as T | null
+    try {
+      return (await kv.get(key)) as T | null
+    } catch (error) {
+      console.error('KV get failed:', error)
+      if (isProduction) {
+        throw error
+      }
+      // Only fall back to memory in local dev
+      console.warn('Falling back to memory storage (local dev only)')
+    }
+  }
+  
+  // Only use memory fallback in local development
+  if (!isLocalDev) {
+    return null
   }
   
   const entry = memory.get(key)
@@ -64,7 +101,21 @@ export async function kvGet<T>(key: string): Promise<T | null> {
 
 export async function kvIncr(key: string) {
   if (kv) {
-    return await kv.incr(key)
+    try {
+      return await kv.incr(key)
+    } catch (error) {
+      console.error('KV incr failed:', error)
+      if (isProduction) {
+        throw error
+      }
+      // Only fall back to memory in local dev
+      console.warn('Falling back to memory storage (local dev only)')
+    }
+  }
+  
+  // Only use memory fallback in local development
+  if (!isLocalDev) {
+    throw new Error('Storage unavailable: KV not configured and not in local development mode')
   }
   
   const entry = memory.get(key)

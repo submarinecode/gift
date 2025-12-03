@@ -106,12 +106,36 @@ Present is a Next.js application that allows users to:
 
 ## Environment Variables
 
-For production with Vercel KV:
+### Setting up Vercel KV for Production
+
+**Important**: This app requires Vercel KV to work in production. The in-memory fallback only works for local development.
+
+#### Steps to set up Vercel KV:
+
+1. **Create a KV Database in Vercel**:
+   - Go to your Vercel project dashboard
+   - Navigate to the "Storage" tab
+   - Click "Create Database" → Select "KV"
+   - Give it a name (e.g., "gift-kv")
+
+2. **Add Environment Variables**:
+   - In your Vercel project settings, go to "Environment Variables"
+   - The following variables should be automatically added when you create the KV database:
+     - `KV_REST_API_URL` (automatically set by Vercel)
+     - `KV_REST_API_TOKEN` (automatically set by Vercel)
+   - If they're not automatically added, you can find them in your KV database settings
+
+3. **Redeploy**:
+   - After adding the environment variables, redeploy your application
+   - The app will now use Vercel KV for persistent storage
+
+#### Manual Setup (if needed):
 ```env
-KV_URL=your-kv-url
-KV_REST_API_URL=your-rest-api-url
-KV_REST_API_TOKEN=your-token
+KV_REST_API_URL=https://your-kv-instance.vercel-storage.com
+KV_REST_API_TOKEN=your-kv-rest-api-token
 ```
+
+**Note**: `KV_URL` is not required - only `KV_REST_API_URL` and `KV_REST_API_TOKEN` are needed.
 
 ## Development
 
