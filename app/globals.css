@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --present-orange: #CC5500;
+  --present-yellow: #FFD700;
+}
+
+html, body, #__next {
+  height: 100%;
+}
+
+body {
+  @apply bg-white text-neutral-900 overflow-x-hidden;
+}
+
+.glass {
+  @apply bg-white/10 backdrop-blur-xl shadow-aero border border-white/15;
+}
+
+.bokeh {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(180px 180px at 10% 20%, rgba(255, 255, 255, 0.08), transparent),
+              radial-gradient(220px 220px at 80% 30%, rgba(255, 215, 0, 0.12), transparent),
+              radial-gradient(160px 160px at 60% 80%, rgba(204, 85, 0, 0.12), transparent);
+}
+
+.ribbon-stripes {
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 215, 0, 1) 0,
+    rgba(255, 215, 0, 1) 8px,
+    rgba(255, 200, 0, 1) 8px,
+    rgba(255, 200, 0, 1) 16px
+  );
+}
+

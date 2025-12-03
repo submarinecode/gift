@@ -1,0 +1,73 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { kvSet } from '@/lib/kv'
+import { CreateGiftRequest, Gift } from '@/lib/types'
+
+export async function POST(req: NextRequest) {
+  try {
+    let body: CreateGiftRequest
+    try {
+      body = (await req.json()) as CreateGiftRequest
+    } catch (error) {
+      console.error('JSON parse error:', error)
+      return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 })
+    }
+
+    // Validate required fields
+    if (!body) {
+      return NextResponse.json({ error: 'Request body is required' }, { status: 400 })
+    }
+
+    if (!body.content || typeof body.content !== 'string') {
+      return NextResponse.json({ error: 'Content is required and must be a string' }, { status: 400 })
+    }
+
+    // For text content, ensure it's not just whitespace
+    if (body.contentType === 'text' && body.content.trim() === '') {
+      return NextResponse.json({ error: 'Text content cannot be empty' }, { status: 400 })
+    }
+
+    // For image content, ensure it's not empty
+    if (body.contentType === 'image' && body.content.length === 0) {
+      return NextResponse.json({ error: 'Image content cannot be empty' }, { status: 400 })
+    }
+
+    if (!body.contentType || !['image', 'text'].includes(body.contentType)) {
+      return NextResponse.json({ error: 'ContentType must be either "image" or "text"' }, { status: 400 })
+    }
+
+    const id = crypto.randomUUID()
+    const now = new Date()
+    // Expiration feature commented out
+    // const expiresAt = body.expiresInDays === 1 ? new Date(now.getTime() + 24 * 60 * 60 * 1000) : null
+
+    const gift: Gift = {
+      id,
+      content: body.content,
+      contentType: body.contentType,
+      text: body.text,
+      wrapperColor: body.wrapperColor || '#CC5500',
+      ribbonColor: body.ribbonColor || '#FFD700',
+      createdAt: now.toISOString(),
+      expiresAt: null, // Expiration feature commented out - was: expiresAt ? expiresAt.toISOString() : null,
+      opened: false,
+      thanks: 0,
+    }
+
+    // Expiration feature commented out
+    // const ttl = expiresAt ? Math.floor((expiresAt.getTime() - now.getTime()) / 1000) : undefined
+    
+    // Store the gift
+    await kvSet(`gift:${id}`, gift) // Expiration feature commented out - was: await kvSet(`gift:${id}`, gift, ttl)
+
+    // Get the origin for the URL
+    const origin = req.headers.get('origin') || req.nextUrl.origin || 'http://localhost:3000'
+    const url = `${origin}/gift/${id}`
+    
+    return NextResponse.json({ id, url })
+  } catch (error) {
+    console.error('Error creating gift:', error)
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+    return NextResponse.json({ error: `Failed to create gift: ${errorMessage}` }, { status: 500 })
+  }
+}
+

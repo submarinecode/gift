@@ -1,0 +1,209 @@
+"use client"
+import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
+import ColorPicker from '@/components/ColorPicker'
+import GiftBox from '@/components/GiftBox'
+
+export default function CreatePage() {
+  const [text, setText] = useState('I love you.')
+  const [imageB64, setImageB64] = useState<string>('')
+  const [wrapperColor, setWrapperColor] = useState('#CC5500')
+  const [ribbonColor, setRibbonColor] = useState('#FFD700')
+  // const [expires, setExpires] = useState<0 | 1>(1) // Expiration feature commented out
+  const [creating, setCreating] = useState(false)
+  const [link, setLink] = useState<string>('')
+  const [linkCopied, setLinkCopied] = useState(false)
+
+  const preview = useMemo(() => (
+    <div className="scale-75 sm:scale-100">
+      <GiftBox wrapperColor={wrapperColor} ribbonColor={ribbonColor} />
+    </div>
+  ), [wrapperColor, ribbonColor])
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setCreating(true)
+    try {
+      // Determine content and type: image takes priority if both are present
+      let content: string
+      let contentType: 'image' | 'text'
+      let textContent: string | undefined
+      
+      if (imageB64) {
+        content = imageB64
+        contentType = 'image'
+        // Include text if provided alongside image
+        if (text.trim()) {
+          textContent = text.trim()
+        }
+      } else if (text.trim()) {
+        content = text.trim()
+        contentType = 'text'
+      } else {
+        alert('Please enter a message or upload an image')
+        setCreating(false)
+        return
+      }
+
+      const requestBody = {
+        content,
+        contentType,
+        text: textContent,
+        wrapperColor,
+        ribbonColor,
+        // expiresInDays: expires, // Expiration feature commented out
+      }
+      
+      console.log('Sending request:', { 
+        contentType, 
+        contentLength: content.length,
+        hasWrapperColor: !!wrapperColor,
+        hasRibbonColor: !!ribbonColor,
+        // expiresInDays: expires // Expiration feature commented out
+      })
+      
+      const res = await fetch('/api/gifts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(requestBody),
+      })
+      
+      const responseText = await res.text()
+      console.log('Response status:', res.status, 'Response length:', responseText.length)
+      
+      if (!res.ok) {
+        let errorMessage = 'Failed to create gift'
+        try {
+          if (responseText) {
+            const errorData = JSON.parse(responseText)
+            errorMessage = errorData?.error || errorMessage
+          }
+        } catch (parseError) {
+          console.error('Error parsing error response:', parseError)
+          errorMessage = responseText || errorMessage
+        }
+        throw new Error(errorMessage)
+      }
+      
+      if (!responseText) {
+        throw new Error('Empty response from server')
+      }
+      
+      let data
+      try {
+        data = JSON.parse(responseText)
+      } catch (parseError) {
+        console.error('Error parsing success response:', parseError, 'Response:', responseText)
+        throw new Error('Invalid response from server')
+      }
+      
+      if (!data.url) {
+        throw new Error('Response missing URL')
+      }
+      
+      setLink(data.url)
+      // Automatically copy link to clipboard
+      try {
+        await navigator.clipboard.writeText(data.url)
+        setLinkCopied(true)
+        // Reset "Link copied" state after 3 seconds
+        setTimeout(() => setLinkCopied(false), 3000)
+      } catch (err) {
+        console.error('Failed to copy link:', err)
+      }
+    } catch (err) {
+      console.error('Error creating gift:', err)
+      alert((err as Error).message)
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  const imageUploadRef = useRef<HTMLLabelElement>(null)
+
+  const handleImage = useCallback(async (file?: File) => {
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      alert('Please paste or upload an image file')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => setImageB64(String(reader.result))
+    reader.readAsDataURL(file)
+  }, [])
+
+
+  useEffect(() => {
+    const handlePaste = async (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items
+      if (!items) return
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i]
+        if (item.type.startsWith('image/')) {
+          e.preventDefault()
+          const file = item.getAsFile()
+          if (file) {
+            await handleImage(file)
+          }
+          break
+        }
+      }
+    }
+
+    // Add paste listener to the document
+    document.addEventListener('paste', handlePaste)
+    return () => {
+      document.removeEventListener('paste', handlePaste)
+    }
+  }, [handleImage])
+
+  return (
+    <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
+      <div className="mx-auto max-w-5xl w-full">
+        <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-6 sm:mb-8 text-center text-[var(--present-orange)]">Create a gift</h1>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 items-start">
+          <div className="flex items-center justify-center min-h-[300px] sm:min-h-[400px]">{preview}</div>
+          <form onSubmit={onSubmit} className="glass rounded-2xl p-4 sm:p-6 space-y-5">
+          <div className="space-y-2">
+            <label className="text-sm sm:text-base text-neutral-700 font-semibold">Your message</label>
+            <textarea className="glass w-full rounded-xl p-3 sm:p-4 min-h-[120px] text-sm sm:text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50" value={text} onChange={(e)=>setText(e.target.value)} placeholder="Enter your message here..." />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm text-neutral-700 font-semibold block">Upload image</label>
+            <p className="text-xs text-neutral-500 mb-2">512MB limit</p>
+            <label ref={imageUploadRef} className="block cursor-pointer">
+              <div className="glass rounded-xl p-6 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center">
+                <svg className="w-10 h-10 mx-auto mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span className="text-xs text-neutral-600 block">Click to upload or paste image</span>
+                {imageB64 && <span className="text-xs text-green-600 mt-1 block">✓ Image loaded</span>}
+              </div>
+              <input type="file" accept="image/*" onChange={(e)=>handleImage(e.target.files?.[0]||undefined)} className="hidden" />
+            </label>
+          </div>
+
+          <ColorPicker label="Wrapping color" value={wrapperColor} onChange={setWrapperColor} />
+          <ColorPicker label="Ribbon color" value={ribbonColor} onChange={setRibbonColor} />
+
+          {/* Expiration feature commented out
+          <div className="flex items-center gap-3 text-sm">
+            <span className="w-36 text-neutral-700 font-semibold">Expiration</span>
+            <select className="glass px-3 py-2 rounded-lg text-neutral-800" value={expires} onChange={(e)=>setExpires(Number(e.target.value) as 0|1)}>
+              <option value={0}>Permanent</option>
+              <option value={1}>Expires in 1 day</option>
+            </select>
+          </div>
+          */}
+
+          <button disabled={creating} className="rounded-full px-6 sm:px-8 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-orange)] text-white hover:opacity-90 transition-all disabled:opacity-50 shadow-aero hover:scale-105 active:scale-95 w-full touch-manipulation">
+            {linkCopied ? 'Link copied!' : 'Create gift'}
+          </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  )
+}
+
