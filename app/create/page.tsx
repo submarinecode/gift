@@ -6,12 +6,15 @@ import GiftBox from '@/components/GiftBox'
 export default function CreatePage() {
   const [text, setText] = useState('I love you.')
   const [imageB64, setImageB64] = useState<string>('')
-  const [wrapperColor, setWrapperColor] = useState('#CC5500')
+  const [wrapperColor, setWrapperColor] = useState('#DC143C')
   const [ribbonColor, setRibbonColor] = useState('#FFD700')
   // const [expires, setExpires] = useState<0 | 1>(1) // Expiration feature commented out
   const [creating, setCreating] = useState(false)
   const [link, setLink] = useState<string>('')
   const [linkCopied, setLinkCopied] = useState(false)
+  const [showCamera, setShowCamera] = useState(false)
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
 
   const preview = useMemo(() => (
     <div className="scale-75 sm:scale-100">
@@ -131,6 +134,54 @@ export default function CreatePage() {
     reader.readAsDataURL(file)
   }, [])
 
+  const startCamera = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
+      setCameraStream(stream)
+      setShowCamera(true)
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream
+      }
+    } catch (err) {
+      console.error('Error accessing camera:', err)
+      alert('Unable to access camera. Please check permissions.')
+    }
+  }, [])
+
+  const stopCamera = useCallback(() => {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(track => track.stop())
+      setCameraStream(null)
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null
+    }
+    setShowCamera(false)
+  }, [cameraStream])
+
+  const capturePhoto = useCallback(() => {
+    if (!videoRef.current) return
+    
+    const canvas = document.createElement('canvas')
+    canvas.width = videoRef.current.videoWidth
+    canvas.height = videoRef.current.videoHeight
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      ctx.drawImage(videoRef.current, 0, 0)
+      const dataUrl = canvas.toDataURL('image/png')
+      setImageB64(dataUrl)
+      stopCamera()
+    }
+  }, [stopCamera])
+
+  useEffect(() => {
+    return () => {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop())
+      }
+    }
+  }, [cameraStream])
+
 
   useEffect(() => {
     const handlePaste = async (e: ClipboardEvent) => {
@@ -172,17 +223,67 @@ export default function CreatePage() {
           <div className="space-y-2">
             <label className="text-sm text-neutral-700 font-semibold block">Upload image</label>
             <p className="text-xs text-neutral-500 mb-2">512MB limit</p>
+            <div className="flex gap-2 mb-2">
+              <button
+                type="button"
+                onClick={startCamera}
+                className="text-sm px-4 py-2.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition-colors touch-manipulation min-h-[44px]"
+              >
+                Take Photo
+              </button>
+            </div>
             <label ref={imageUploadRef} className="block cursor-pointer">
-              <div className="glass rounded-xl p-6 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center">
-                <svg className="w-10 h-10 mx-auto mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                <span className="text-xs text-neutral-600 block">Click to upload or paste image</span>
-                {imageB64 && <span className="text-xs text-green-600 mt-1 block">✓ Image loaded</span>}
+              <div className="glass rounded-xl p-6 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[200px] flex items-center justify-center">
+                {imageB64 ? (
+                  <div className="w-full h-full">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={imageB64} alt="Preview" className="max-w-full max-h-[300px] mx-auto rounded-lg object-contain" />
+                    <span className="text-xs text-green-600 mt-2 block">✓ Image loaded - Click to change</span>
+                  </div>
+                ) : (
+                  <>
+                    <svg className="w-10 h-10 mx-auto mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span className="text-xs text-neutral-600 block">Click to upload or paste image</span>
+                  </>
+                )}
               </div>
               <input type="file" accept="image/*" onChange={(e)=>handleImage(e.target.files?.[0]||undefined)} className="hidden" />
             </label>
           </div>
+
+          {showCamera && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+              <div className="glass rounded-2xl p-6 max-w-lg w-full">
+                <div className="relative">
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    className="w-full rounded-lg bg-black"
+                    style={{ maxHeight: '70vh' }}
+                  />
+                  <div className="flex gap-3 mt-4 justify-center">
+                    <button
+                      type="button"
+                      onClick={capturePhoto}
+                      className="px-6 py-3 rounded-full bg-[var(--present-orange)] text-white font-semibold hover:opacity-90 transition-all touch-manipulation"
+                    >
+                      Capture
+                    </button>
+                    <button
+                      type="button"
+                      onClick={stopCamera}
+                      className="px-6 py-3 rounded-full bg-neutral-200 text-neutral-800 font-semibold hover:bg-neutral-300 transition-all touch-manipulation"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           <ColorPicker label="Wrapping color" value={wrapperColor} onChange={setWrapperColor} />
           <ColorPicker label="Ribbon color" value={ribbonColor} onChange={setRibbonColor} />

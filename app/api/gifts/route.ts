@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { kvSet } from '@/lib/kv'
+import { kvSet, kvGet } from '@/lib/kv'
 import { CreateGiftRequest, Gift } from '@/lib/types'
 
 export async function POST(req: NextRequest) {
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
       content: body.content,
       contentType: body.contentType,
       text: body.text,
-      wrapperColor: body.wrapperColor || '#CC5500',
+      wrapperColor: body.wrapperColor || '#DC143C',
       ribbonColor: body.ribbonColor || '#FFD700',
       createdAt: now.toISOString(),
       expiresAt: null, // Expiration feature commented out - was: expiresAt ? expiresAt.toISOString() : null,
@@ -58,6 +58,18 @@ export async function POST(req: NextRequest) {
     
     // Store the gift
     await kvSet(`gift:${id}`, gift) // Expiration feature commented out - was: await kvSet(`gift:${id}`, gift, ttl)
+
+    // Verify the gift was stored (helps catch race conditions, especially on first request)
+    const storedGift = await kvGet<Gift>(`gift:${id}`)
+    if (!storedGift) {
+      // Retry once if storage failed
+      await kvSet(`gift:${id}`, gift)
+      const retryGift = await kvGet<Gift>(`gift:${id}`)
+      if (!retryGift) {
+        console.error('Failed to store gift after retry:', id)
+        return NextResponse.json({ error: 'Failed to store gift' }, { status: 500 })
+      }
+    }
 
     // Get the origin for the URL
     const origin = req.headers.get('origin') || req.nextUrl.origin || 'http://localhost:3000'
