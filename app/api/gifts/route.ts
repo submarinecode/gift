@@ -31,8 +31,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Image content cannot be empty' }, { status: 400 })
     }
 
-    if (!body.contentType || !['image', 'text'].includes(body.contentType)) {
-      return NextResponse.json({ error: 'ContentType must be either "image" or "text"' }, { status: 400 })
+    if (!body.contentType || !['image', 'text', 'audio'].includes(body.contentType)) {
+      return NextResponse.json({ error: 'ContentType must be either "image", "text", or "audio"' }, { status: 400 })
+    }
+
+    // For audio content, ensure it's not empty
+    if (body.contentType === 'audio' && body.content.length === 0) {
+      return NextResponse.json({ error: 'Audio content cannot be empty' }, { status: 400 })
     }
 
     const id = crypto.randomUUID()

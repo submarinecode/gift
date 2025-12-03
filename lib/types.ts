@@ -1,4 +1,4 @@
-export type GiftContentType = 'image' | 'text'
+export type GiftContentType = 'image' | 'text' | 'audio'
 
 export interface Gift {
   id: string

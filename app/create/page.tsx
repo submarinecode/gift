@@ -7,6 +7,12 @@ import Logo from '@/components/Logo'
 export default function CreatePage() {
   const [text, setText] = useState('I love you.')
   const [imageB64, setImageB64] = useState<string>('')
+  const [audioB64, setAudioB64] = useState<string>('')
+  const [isRecording, setIsRecording] = useState(false)
+  const [recordingTime, setRecordingTime] = useState(0)
+  const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null)
+  const [audioChunks, setAudioChunks] = useState<Blob[]>([])
+  const recordingTimerRef = useRef<NodeJS.Timeout | null>(null)
   const [wrapperColor, setWrapperColor] = useState('#CC5500')
   const [ribbonColor, setRibbonColor] = useState('#FFD700')
   // const [expires, setExpires] = useState<0 | 1>(1) // Expiration feature commented out
@@ -14,6 +20,7 @@ export default function CreatePage() {
   const [link, setLink] = useState<string>('')
   const [giftUrl, setGiftUrl] = useState<string>('')
   const [linkCopied, setLinkCopied] = useState(false)
+  const [manualCopyClicked, setManualCopyClicked] = useState(false)
   const [showCamera, setShowCamera] = useState(false)
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -28,9 +35,9 @@ export default function CreatePage() {
     e.preventDefault()
     setCreating(true)
     try {
-      // Determine content and type: image takes priority if both are present
+      // Determine content and type: image > audio > text priority
       let content: string
-      let contentType: 'image' | 'text'
+      let contentType: 'image' | 'audio' | 'text'
       let textContent: string | undefined
       
       if (imageB64) {
@@ -40,11 +47,18 @@ export default function CreatePage() {
         if (text.trim()) {
           textContent = text.trim()
         }
+      } else if (audioB64) {
+        content = audioB64
+        contentType = 'audio'
+        // Include text if provided alongside audio
+        if (text.trim()) {
+          textContent = text.trim()
+        }
       } else if (text.trim()) {
         content = text.trim()
         contentType = 'text'
       } else {
-        alert('Please enter a message or upload an image')
+        alert('Please enter a message, upload an image, or record audio')
         setCreating(false)
         return
       }
@@ -112,31 +126,15 @@ export default function CreatePage() {
         // Try modern clipboard API first
         if (navigator.clipboard && window.isSecureContext) {
           await navigator.clipboard.writeText(data.url)
+          setLinkCopied(true)
+          setTimeout(() => setLinkCopied(false), 5000)
         } else {
-          // Fallback for mobile/older browsers
-          const textArea = document.createElement('textarea')
-          textArea.value = data.url
-          textArea.style.position = 'fixed'
-          textArea.style.left = '-999999px'
-          textArea.style.top = '-999999px'
-          document.body.appendChild(textArea)
-          textArea.focus()
-          textArea.select()
-          try {
-            document.execCommand('copy')
-          } catch (err) {
-            console.error('Fallback copy failed:', err)
-          }
-          document.body.removeChild(textArea)
+          // Fallback for mobile/older browsers - don't auto-copy, let user click button
+          setLinkCopied(false)
         }
-        setLinkCopied(true)
-        // Reset "Link copied" state after 5 seconds (longer for mobile users)
-        setTimeout(() => setLinkCopied(false), 5000)
       } catch (err) {
         console.error('Failed to copy link:', err)
-        // Still show success even if copy fails
-        setLinkCopied(true)
-        setTimeout(() => setLinkCopied(false), 5000)
+        setLinkCopied(false)
       }
     } catch (err) {
       console.error('Error creating gift:', err)
@@ -199,6 +197,115 @@ export default function CreatePage() {
     }
   }, [stopCamera])
 
+  const startRecording = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const recorder = new MediaRecorder(stream)
+      const chunks: Blob[] = []
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) {
+          chunks.push(e.data)
+        }
+      }
+
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'audio/webm' })
+        const reader = new FileReader()
+        reader.onload = () => {
+          setAudioB64(reader.result as string)
+        }
+        reader.readAsDataURL(blob)
+        stream.getTracks().forEach(track => track.stop())
+      }
+
+      recorder.start()
+      setMediaRecorder(recorder)
+      setAudioChunks(chunks)
+      setIsRecording(true)
+      setRecordingTime(0)
+
+      // Start timer
+      recordingTimerRef.current = setInterval(() => {
+        setRecordingTime((prev) => prev + 1)
+      }, 1000)
+    } catch (err) {
+      console.error('Error accessing microphone:', err)
+      alert('Unable to access microphone. Please check permissions.')
+    }
+  }, [])
+
+  const stopRecording = useCallback(() => {
+    if (mediaRecorder && isRecording) {
+      mediaRecorder.stop()
+      setIsRecording(false)
+      if (recordingTimerRef.current) {
+        clearInterval(recordingTimerRef.current)
+        recordingTimerRef.current = null
+      }
+    }
+  }, [mediaRecorder, isRecording])
+
+  const deleteRecording = useCallback(() => {
+    setAudioB64('')
+    setRecordingTime(0)
+    if (mediaRecorder && isRecording) {
+      mediaRecorder.stop()
+      setIsRecording(false)
+    }
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current)
+      recordingTimerRef.current = null
+    }
+  }, [mediaRecorder, isRecording])
+
+  useEffect(() => {
+    return () => {
+      if (recordingTimerRef.current) {
+        clearInterval(recordingTimerRef.current)
+      }
+      if (mediaRecorder && isRecording) {
+        mediaRecorder.stop()
+      }
+    }
+  }, [mediaRecorder, isRecording])
+
+  const handleCopyLink = useCallback(async () => {
+    if (!giftUrl) return
+    
+    try {
+      // Try modern clipboard API first
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(giftUrl)
+        setManualCopyClicked(true)
+        setTimeout(() => setManualCopyClicked(false), 3000)
+      } else {
+        // Fallback for mobile/older browsers
+        const textArea = document.createElement('textarea')
+        textArea.value = giftUrl
+        textArea.style.position = 'fixed'
+        textArea.style.left = '0'
+        textArea.style.top = '0'
+        textArea.style.opacity = '0'
+        document.body.appendChild(textArea)
+        textArea.focus()
+        textArea.select()
+        try {
+          const successful = document.execCommand('copy')
+          if (successful) {
+            setManualCopyClicked(true)
+            setTimeout(() => setManualCopyClicked(false), 3000)
+          }
+        } catch (err) {
+          console.error('Fallback copy failed:', err)
+        }
+        document.body.removeChild(textArea)
+      }
+    } catch (err) {
+      console.error('Failed to copy link:', err)
+    }
+  }, [giftUrl])
+
   useEffect(() => {
     return () => {
       if (cameraStream) {
@@ -246,6 +353,55 @@ export default function CreatePage() {
           <div className="space-y-2">
             <label className="text-sm sm:text-base text-neutral-700 font-semibold">Your message</label>
             <textarea className="glass w-full rounded-xl p-3 sm:p-4 min-h-[120px] text-sm sm:text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50" value={text} onChange={(e)=>setText(e.target.value)} placeholder="Enter your message here..." />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm sm:text-base text-neutral-700 font-semibold block">Add a voice message</label>
+            {audioB64 ? (
+              <div className="relative">
+                <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 text-center relative min-h-[100px] flex flex-col items-center justify-center">
+                  <audio src={audioB64} controls className="w-full max-w-md mb-2" />
+                  <button
+                    type="button"
+                    onClick={deleteRecording}
+                    className="text-xs text-red-600 hover:text-red-700 mt-2 underline"
+                  >
+                    Click to remove
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                {!isRecording ? (
+                  <button
+                    type="button"
+                    onClick={startRecording}
+                    className="flex-1 glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[80px] flex flex-col items-center justify-center cursor-pointer"
+                  >
+                    <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                    </svg>
+                    <span className="text-xs text-neutral-600 block">Click to record</span>
+                  </button>
+                ) : (
+                  <div className="flex-1 glass rounded-xl p-4 border-2 border-solid border-red-400 text-center relative min-h-[80px] flex flex-col items-center justify-center">
+                    <div className="flex items-center gap-2 mb-2">
+                      <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
+                      <span className="text-sm font-semibold text-red-600">
+                        {Math.floor(recordingTime / 60)}:{(recordingTime % 60).toString().padStart(2, '0')}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={stopRecording}
+                      className="text-xs text-red-600 hover:text-red-700 underline"
+                    >
+                      Stop recording
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -352,6 +508,28 @@ export default function CreatePage() {
           <button disabled={creating} className="rounded-full px-6 sm:px-8 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-orange)] text-white hover:opacity-90 transition-all disabled:opacity-50 shadow-aero hover:scale-105 active:scale-95 w-full touch-manipulation">
             {linkCopied ? 'Link copied, share with a friend' : 'Create gift'}
           </button>
+          
+          {giftUrl && (
+            <div className="space-y-2 pt-2">
+              <label className="text-sm sm:text-base text-neutral-700 font-semibold">Copy link</label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={giftUrl}
+                  readOnly
+                  className="flex-1 glass rounded-xl p-3 sm:p-4 text-sm sm:text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50"
+                  onClick={(e) => (e.target as HTMLInputElement).select()}
+                />
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="rounded-xl px-4 sm:px-6 py-3 sm:py-4 font-semibold text-sm sm:text-base bg-neutral-200 text-neutral-800 hover:bg-neutral-300 transition-all touch-manipulation whitespace-nowrap"
+                >
+                  {manualCopyClicked ? 'Copied!' : 'Copy'}
+                </button>
+              </div>
+            </div>
+          )}
           </form>
         </div>
       </div>

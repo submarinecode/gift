@@ -38,7 +38,17 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={gift.content} alt="Gift" className="max-h-[50vh] sm:max-h-[60vh] w-auto mx-auto rounded-xl shadow-lg" />
             )}
-            {(gift.text || gift.contentType === 'text') && (
+            {gift.contentType === 'audio' && (
+              <div className="flex flex-col items-center gap-3">
+                <audio src={gift.content} controls className="w-full max-w-md" />
+                {gift.text && (
+                  <p className="text-base sm:text-lg md:text-xl leading-7 sm:leading-8 whitespace-pre-wrap text-neutral-800 px-2 sm:px-0">
+                    {gift.text}
+                  </p>
+                )}
+              </div>
+            )}
+            {(gift.text || gift.contentType === 'text') && gift.contentType !== 'audio' && (
               <p className="text-base sm:text-lg md:text-xl leading-7 sm:leading-8 whitespace-pre-wrap text-neutral-800 px-2 sm:px-0">
                 {gift.text || gift.content}
               </p>
