@@ -19,14 +19,16 @@ export default function HomePage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
-      <div className="glass max-w-xl w-full rounded-3xl p-6 sm:p-8 text-center">
-        <div className="flex justify-center mb-4">
-          <GiftBox wrapperColor="#DC143C" ribbonColor="#FFD700" size={120} />
+      <div className="glass max-w-xl w-full rounded-3xl p-6 sm:p-8">
+        <div className="flex items-center justify-center gap-4 mb-4">
+          <GiftBox wrapperColor="#CC5500" ribbonColor="#FFD700" size={100} />
+          <h1 className="text-4xl sm:text-5xl font-bold text-[var(--present-orange)]">gift</h1>
         </div>
-        <h1 className="text-4xl sm:text-5xl font-bold mb-3 text-[var(--present-orange)]">present</h1>
-        <p className="text-neutral-700 mb-6 sm:mb-8 text-base sm:text-lg">Send a daily gift of an image or text wrapped with love.</p>
-        <div className="flex flex-col items-center gap-4 mb-6 sm:mb-8">
-          <Link href="/create" className="rounded-full px-6 sm:px-8 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-orange)] text-white hover:opacity-90 transition-all shadow-aero hover:scale-105 touch-manipulation">Create a gift</Link>
+        <p className="text-neutral-700 text-base sm:text-lg mb-6 sm:mb-8 text-center">
+          send a digital gift to someone you care about.
+        </p>
+        <div className="mb-6 sm:mb-8">
+          <Link href="/create" className="block w-full text-center rounded-full px-10 sm:px-12 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-orange)] text-white hover:opacity-90 transition-all shadow-aero hover:scale-105 touch-manipulation">create a gift</Link>
         </div>
         
         <div className="space-y-4 mb-6 sm:mb-8">
@@ -35,7 +37,7 @@ export default function HomePage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email"
+              placeholder="enter your email for updates"
               className="flex-1 glass rounded-full px-4 py-2.5 sm:py-3 text-sm sm:text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50"
             />
             <button
@@ -45,18 +47,22 @@ export default function HomePage() {
               {emailSubmitted ? 'Subscribed!' : 'Newsletter'}
             </button>
           </form>
-          
+        </div>
+        
+        <div className="flex flex-col sm:flex-row justify-center items-center gap-2 sm:gap-4 text-xs sm:text-sm">
           <a
             href="https://x.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-block rounded-full px-4 sm:px-6 py-2.5 sm:py-3 font-semibold text-sm sm:text-base bg-black text-white hover:opacity-90 transition-all touch-manipulation min-h-[44px]"
+            className="flex items-center gap-1 text-neutral-700 hover:text-neutral-900 transition-colors"
           >
-            Follow us on X
+            Follow us on 
+            <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+            </svg>
           </a>
+          <p className="text-neutral-500">Created by ML</p>
         </div>
-        
-        <p className="text-xs sm:text-sm text-neutral-500">Created by ML</p>
       </div>
     </div>
   )

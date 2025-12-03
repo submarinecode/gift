@@ -12,7 +12,7 @@ html, body, #__next {
 }
 
 body {
-  @apply bg-white text-neutral-900 overflow-x-hidden;
+  @apply bg-neutral-50 text-neutral-900 overflow-x-hidden;
 }
 
 .glass {

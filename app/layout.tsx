@@ -2,7 +2,7 @@ import './globals.css'
 import type { Metadata, Viewport } from 'next'
 
 export const metadata: Metadata = {
-  title: 'present',
+  title: 'gift',
   description: 'Send a daily gift of love',
 }
 
