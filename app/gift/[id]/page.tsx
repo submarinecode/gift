@@ -60,14 +60,14 @@ export default async function GiftPage({ params }: { params: Promise<{ id: strin
     )
   }
 
-  // Expiration feature commented out
-  // if (gift.expiresAt && new Date(gift.expiresAt).getTime() < Date.now()) {
-  //   return (
-  //     <div className="flex min-h-screen items-center justify-center p-6">
-  //       <div className="glass rounded-2xl p-6 text-neutral-800 text-center">This gift has expired.</div>
-  //     </div>
-  //   )
-  // }
+  // Check 24h expiration
+  if (gift.expiresAt && new Date(gift.expiresAt).getTime() < Date.now()) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-6">
+        <div className="glass rounded-2xl p-6 text-neutral-800 text-center">This gift has expired.</div>
+      </div>
+    )
+  }
 
   return <GiftDisplayClient gift={gift} />
 }

@@ -3,6 +3,9 @@ import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import ColorPicker from '@/components/ColorPicker'
 import GiftBox from '@/components/GiftBox'
 import Logo from '@/components/Logo'
+import CustomAlert, { AlertType } from '@/components/CustomAlert'
+import AudioPlayer from '@/components/AudioPlayer'
+import { ExpirationType } from '@/lib/types'
 
 export default function CreatePage() {
   const [text, setText] = useState('I love you.')
@@ -15,7 +18,7 @@ export default function CreatePage() {
   const recordingTimerRef = useRef<NodeJS.Timeout | null>(null)
   const [wrapperColor, setWrapperColor] = useState('#CC5500')
   const [ribbonColor, setRibbonColor] = useState('#FFD700')
-  // const [expires, setExpires] = useState<0 | 1>(1) // Expiration feature commented out
+  const [expirationType, setExpirationType] = useState<ExpirationType>('permanent')
   const [creating, setCreating] = useState(false)
   const [link, setLink] = useState<string>('')
   const [giftUrl, setGiftUrl] = useState<string>('')
@@ -24,6 +27,9 @@ export default function CreatePage() {
   const [showCamera, setShowCamera] = useState(false)
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const [alert, setAlert] = useState<{ message: string; type: AlertType } | null>(null)
+  const [showHangmanModal, setShowHangmanModal] = useState(false)
+  const [hangmanWord, setHangmanWord] = useState('')
 
   const preview = useMemo(() => (
     <div className="scale-75 sm:scale-110">
@@ -35,12 +41,19 @@ export default function CreatePage() {
     e.preventDefault()
     setCreating(true)
     try {
-      // Determine content and type: image > audio > text priority
+      // Determine content and type: hangman > image > audio > text priority
       let content: string
-      let contentType: 'image' | 'audio' | 'text'
+      let contentType: 'image' | 'audio' | 'text' | 'hangman'
       let textContent: string | undefined
       
-      if (imageB64) {
+      if (hangmanWord.trim()) {
+        content = hangmanWord.trim()
+        contentType = 'hangman'
+        // Include text if provided alongside hangman
+        if (text.trim()) {
+          textContent = text.trim()
+        }
+      } else if (imageB64) {
         content = imageB64
         contentType = 'image'
         // Include text if provided alongside image
@@ -58,7 +71,7 @@ export default function CreatePage() {
         content = text.trim()
         contentType = 'text'
       } else {
-        alert('Please enter a message, upload an image, or record audio')
+        setAlert({ message: 'Please enter a message, upload an image, record audio, or create a hangman puzzle', type: 'warning' })
         setCreating(false)
         return
       }
@@ -70,7 +83,8 @@ export default function CreatePage() {
         wrapperColor,
         ribbonColor,
         link: link.trim() || undefined,
-        // expiresInDays: expires, // Expiration feature commented out
+        expirationType,
+        hangmanWord: contentType === 'hangman' ? hangmanWord.trim() : undefined,
       }
       
       console.log('Sending request:', { 
@@ -138,7 +152,7 @@ export default function CreatePage() {
       }
     } catch (err) {
       console.error('Error creating gift:', err)
-      alert((err as Error).message)
+      setAlert({ message: (err as Error).message, type: 'error' })
     } finally {
       setCreating(false)
     }
@@ -149,7 +163,7 @@ export default function CreatePage() {
   const handleImage = useCallback(async (file?: File) => {
     if (!file) return
     if (!file.type.startsWith('image/')) {
-      alert('Please paste or upload an image file')
+      setAlert({ message: 'Please paste or upload an image file', type: 'warning' })
       return
     }
     const reader = new FileReader()
@@ -167,7 +181,7 @@ export default function CreatePage() {
       }
     } catch (err) {
       console.error('Error accessing camera:', err)
-      alert('Unable to access camera. Please check permissions.')
+      setAlert({ message: 'Unable to access camera. Please check permissions.', type: 'error' })
     }
   }, [])
 
@@ -222,16 +236,22 @@ export default function CreatePage() {
       recorder.start()
       setMediaRecorder(recorder)
       setAudioChunks(chunks)
+      
+      // Clear any existing timer first
+      if (recordingTimerRef.current) {
+        clearInterval(recordingTimerRef.current)
+      }
+      
       setIsRecording(true)
       setRecordingTime(0)
 
-      // Start timer
+      // Start timer immediately
       recordingTimerRef.current = setInterval(() => {
         setRecordingTime((prev) => prev + 1)
       }, 1000)
     } catch (err) {
       console.error('Error accessing microphone:', err)
-      alert('Unable to access microphone. Please check permissions.')
+      setAlert({ message: 'Unable to access microphone. Please check permissions.', type: 'error' })
     }
   }, [])
 
@@ -270,19 +290,16 @@ export default function CreatePage() {
     }
   }, [mediaRecorder, isRecording])
 
-  const handleCopyLink = useCallback(async () => {
-    if (!giftUrl) return
-    
+  const copyToClipboard = useCallback(async (text: string) => {
     try {
       // Try modern clipboard API first
       if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(giftUrl)
-        setManualCopyClicked(true)
-        setTimeout(() => setManualCopyClicked(false), 3000)
+        await navigator.clipboard.writeText(text)
+        return true
       } else {
         // Fallback for mobile/older browsers
         const textArea = document.createElement('textarea')
-        textArea.value = giftUrl
+        textArea.value = text
         textArea.style.position = 'fixed'
         textArea.style.left = '0'
         textArea.style.top = '0'
@@ -292,19 +309,41 @@ export default function CreatePage() {
         textArea.select()
         try {
           const successful = document.execCommand('copy')
-          if (successful) {
-            setManualCopyClicked(true)
-            setTimeout(() => setManualCopyClicked(false), 3000)
-          }
+          document.body.removeChild(textArea)
+          return successful
         } catch (err) {
           console.error('Fallback copy failed:', err)
+          document.body.removeChild(textArea)
+          return false
         }
-        document.body.removeChild(textArea)
       }
     } catch (err) {
       console.error('Failed to copy link:', err)
+      return false
     }
-  }, [giftUrl])
+  }, [])
+
+  const handleCopyLink = useCallback(async () => {
+    if (!giftUrl) return
+    const success = await copyToClipboard(giftUrl)
+    if (success) {
+      setManualCopyClicked(true)
+      setTimeout(() => setManualCopyClicked(false), 3000)
+    }
+  }, [giftUrl, copyToClipboard])
+
+  const handleInputClick = useCallback(async (e: React.MouseEvent<HTMLInputElement>) => {
+    if (!giftUrl) return
+    // Try to copy on click
+    const success = await copyToClipboard(giftUrl)
+    if (success) {
+      setManualCopyClicked(true)
+      setTimeout(() => setManualCopyClicked(false), 3000)
+    } else {
+      // Fallback: select text if copy fails
+      (e.target as HTMLInputElement).select()
+    }
+  }, [giftUrl, copyToClipboard])
 
   useEffect(() => {
     return () => {
@@ -341,7 +380,7 @@ export default function CreatePage() {
   }, [handleImage])
 
   return (
-    <div className="flex min-h-screen md:h-screen md:overflow-hidden items-center justify-center p-4 sm:p-6">
+    <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
       <div className="mx-auto max-w-7xl w-full">
         <div className="mb-3 sm:mb-4">
           <Logo />
@@ -351,6 +390,60 @@ export default function CreatePage() {
           <div className="flex items-center justify-center md:justify-start md:-ml-4 md:-mt-8">{preview}</div>
           <form onSubmit={onSubmit} className="glass rounded-2xl p-4 sm:p-6 space-y-4">
           <div className="space-y-2">
+            <label className="text-sm sm:text-base text-neutral-700 font-semibold">Expiration</label>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setExpirationType('permanent')}
+                className={`flex-1 glass rounded-xl p-3 border-2 border-solid transition-colors ${
+                  expirationType === 'permanent'
+                    ? 'border-[var(--present-orange)] bg-[var(--present-orange)]/10'
+                    : 'border-neutral-300 hover:border-[var(--present-orange)]'
+                }`}
+              >
+                <div className="flex flex-col items-center gap-1">
+                  <span className="text-2xl">∞</span>
+                  <span className="text-xs text-neutral-700 font-semibold">Permanent</span>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setExpirationType('24h')}
+                className={`flex-1 glass rounded-xl p-3 border-2 border-solid transition-colors ${
+                  expirationType === '24h'
+                    ? 'border-[var(--present-orange)] bg-[var(--present-orange)]/10'
+                    : 'border-neutral-300 hover:border-[var(--present-orange)]'
+                }`}
+              >
+                <div className="flex flex-col items-center gap-1">
+                  <svg className="w-6 h-6 text-neutral-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span className="text-xs text-neutral-700 font-semibold">24h</span>
+                  <span className="text-xs text-neutral-600">Lasts 24 hours</span>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setExpirationType('1m')}
+                className={`flex-1 glass rounded-xl p-3 border-2 border-solid transition-colors ${
+                  expirationType === '1m'
+                    ? 'border-[var(--present-orange)] bg-[var(--present-orange)]/10'
+                    : 'border-neutral-300 hover:border-[var(--present-orange)]'
+                }`}
+              >
+                <div className="flex flex-col items-center gap-1">
+                  <svg className="w-6 h-6 text-neutral-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                  <span className="text-xs text-neutral-700 font-semibold">1m</span>
+                  <span className="text-xs text-neutral-600">Destructs after reading</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
             <label className="text-sm sm:text-base text-neutral-700 font-semibold">Your message</label>
             <textarea className="glass w-full rounded-xl p-3 sm:p-4 min-h-[120px] text-sm sm:text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50" value={text} onChange={(e)=>setText(e.target.value)} placeholder="Enter your message here..." />
           </div>
@@ -359,16 +452,14 @@ export default function CreatePage() {
             <label className="text-sm sm:text-base text-neutral-700 font-semibold block">Add a voice message</label>
             {audioB64 ? (
               <div className="relative">
-                <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 text-center relative min-h-[100px] flex flex-col items-center justify-center">
-                  <audio src={audioB64} controls className="w-full max-w-md mb-2" />
-                  <button
-                    type="button"
-                    onClick={deleteRecording}
-                    className="text-xs text-red-600 hover:text-red-700 mt-2 underline"
-                  >
-                    Click to remove
-                  </button>
-                </div>
+                <AudioPlayer src={audioB64} />
+                <button
+                  type="button"
+                  onClick={deleteRecording}
+                  className="text-xs text-red-600 hover:text-red-700 mt-2 underline"
+                >
+                  Click to remove
+                </button>
               </div>
             ) : (
               <div className="flex gap-2">
@@ -449,6 +540,36 @@ export default function CreatePage() {
           </div>
 
           <div className="space-y-2">
+            <label className="text-sm sm:text-base text-neutral-700 font-semibold block">Add a hangman puzzle (optional)</label>
+            {hangmanWord ? (
+              <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300">
+                <p className="text-sm text-neutral-700 mb-2">Word/Phrase: <span className="font-semibold">{hangmanWord}</span></p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHangmanWord('')
+                    setShowHangmanModal(false)
+                  }}
+                  className="text-xs text-red-600 hover:text-red-700 underline"
+                >
+                  Click to remove
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowHangmanModal(true)}
+                className="w-full glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[80px] flex flex-col items-center justify-center cursor-pointer"
+              >
+                <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                </svg>
+                <span className="text-xs text-neutral-600 block">Click to create a hangman puzzle</span>
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-2">
             <label className="text-sm sm:text-base text-neutral-700 font-semibold">Link (optional)</label>
             <input
               type="url"
@@ -492,6 +613,57 @@ export default function CreatePage() {
             </div>
           )}
 
+          {showHangmanModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+              <div className="glass rounded-2xl p-6 max-w-lg w-full">
+                <h3 className="text-xl font-bold text-neutral-800 mb-4">Create Hangman Puzzle</h3>
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-sm text-neutral-700 font-semibold block mb-2">
+                      Word or Phrase to Guess
+                    </label>
+                    <input
+                      type="text"
+                      value={hangmanWord}
+                      onChange={(e) => setHangmanWord(e.target.value)}
+                      placeholder="Enter word or phrase..."
+                      className="glass w-full rounded-xl p-3 text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50"
+                      autoFocus
+                    />
+                    <p className="text-xs text-neutral-500 mt-2">
+                      Only letters, numbers, and spaces will be used. Other characters will be ignored.
+                    </p>
+                  </div>
+                  <div className="flex gap-3 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowHangmanModal(false)
+                        setHangmanWord('')
+                      }}
+                      className="px-6 py-3 rounded-full bg-neutral-200 text-neutral-800 font-semibold hover:bg-neutral-300 transition-all touch-manipulation"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (hangmanWord.trim()) {
+                          setShowHangmanModal(false)
+                        } else {
+                          setAlert({ message: 'Please enter a word or phrase', type: 'warning' })
+                        }
+                      }}
+                      className="px-6 py-3 rounded-full bg-[var(--present-orange)] text-white font-semibold hover:opacity-90 transition-all touch-manipulation"
+                    >
+                      Create
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           <ColorPicker label="Wrapping color" value={wrapperColor} onChange={setWrapperColor} />
           <ColorPicker label="Ribbon color" value={ribbonColor} onChange={setRibbonColor} />
 
@@ -517,8 +689,8 @@ export default function CreatePage() {
                   type="text"
                   value={giftUrl}
                   readOnly
-                  className="flex-1 glass rounded-xl p-3 sm:p-4 text-sm sm:text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50"
-                  onClick={(e) => (e.target as HTMLInputElement).select()}
+                  className="flex-1 glass rounded-xl p-3 sm:p-4 text-sm sm:text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50 cursor-pointer"
+                  onClick={handleInputClick}
                 />
                 <button
                   type="button"
@@ -533,6 +705,13 @@ export default function CreatePage() {
           </form>
         </div>
       </div>
+      {alert && (
+        <CustomAlert
+          message={alert.message}
+          type={alert.type}
+          onClose={() => setAlert(null)}
+        />
+      )}
     </div>
   )
 }

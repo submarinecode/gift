@@ -31,6 +31,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   if (action === 'open') {
     gift.opened = true
+    // Set openedAt timestamp for bomb type expiration
+    if (gift.expirationType === '1m' && !gift.openedAt) {
+      gift.openedAt = new Date().toISOString()
+    }
     await kvSet(key, gift)
     return NextResponse.json({ ok: true })
   }

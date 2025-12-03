@@ -31,8 +31,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Image content cannot be empty' }, { status: 400 })
     }
 
-    if (!body.contentType || !['image', 'text', 'audio'].includes(body.contentType)) {
-      return NextResponse.json({ error: 'ContentType must be either "image", "text", or "audio"' }, { status: 400 })
+    if (!body.contentType || !['image', 'text', 'audio', 'hangman'].includes(body.contentType)) {
+      return NextResponse.json({ error: 'ContentType must be either "image", "text", "audio", or "hangman"' }, { status: 400 })
+    }
+    
+    // For hangman content, ensure hangmanWord is provided
+    if (body.contentType === 'hangman' && (!body.hangmanWord || body.hangmanWord.trim() === '')) {
+      return NextResponse.json({ error: 'Hangman word/phrase is required for hangman content type' }, { status: 400 })
     }
 
     // For audio content, ensure it's not empty
@@ -42,8 +47,14 @@ export async function POST(req: NextRequest) {
 
     const id = crypto.randomUUID()
     const now = new Date()
-    // Expiration feature commented out
-    // const expiresAt = body.expiresInDays === 1 ? new Date(now.getTime() + 24 * 60 * 60 * 1000) : null
+    const expirationType = body.expirationType || 'permanent'
+    
+    // Calculate expiresAt based on expirationType
+    let expiresAt: Date | null = null
+    if (expirationType === '24h') {
+      expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000)
+    }
+    // For '1m' (bomb), expiresAt is null - expiration happens after opening
 
     const gift: Gift = {
       id,
@@ -54,16 +65,19 @@ export async function POST(req: NextRequest) {
       ribbonColor: body.ribbonColor || '#FFD700',
       link: body.link,
       createdAt: now.toISOString(),
-      expiresAt: null, // Expiration feature commented out - was: expiresAt ? expiresAt.toISOString() : null,
+      expiresAt: expiresAt ? expiresAt.toISOString() : null,
+      expirationType,
+      openedAt: null,
       opened: false,
       thanks: 0,
+      hangmanWord: body.hangmanWord,
     }
 
-    // Expiration feature commented out
-    // const ttl = expiresAt ? Math.floor((expiresAt.getTime() - now.getTime()) / 1000) : undefined
+    // Set TTL for 24h expiration (KV will auto-delete after TTL)
+    const ttl = expiresAt ? Math.floor((expiresAt.getTime() - now.getTime()) / 1000) : undefined
     
     // Store the gift
-    await kvSet(`gift:${id}`, gift) // Expiration feature commented out - was: await kvSet(`gift:${id}`, gift, ttl)
+    await kvSet(`gift:${id}`, gift, ttl)
 
     // Verify the gift was stored (helps catch race conditions, especially on first request)
     const storedGift = await kvGet<Gift>(`gift:${id}`)
