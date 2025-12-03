@@ -2,23 +2,25 @@
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import ColorPicker from '@/components/ColorPicker'
 import GiftBox from '@/components/GiftBox'
+import Logo from '@/components/Logo'
 
 export default function CreatePage() {
   const [text, setText] = useState('I love you.')
   const [imageB64, setImageB64] = useState<string>('')
-  const [wrapperColor, setWrapperColor] = useState('#DC143C')
+  const [wrapperColor, setWrapperColor] = useState('#CC5500')
   const [ribbonColor, setRibbonColor] = useState('#FFD700')
   // const [expires, setExpires] = useState<0 | 1>(1) // Expiration feature commented out
   const [creating, setCreating] = useState(false)
   const [link, setLink] = useState<string>('')
+  const [giftUrl, setGiftUrl] = useState<string>('')
   const [linkCopied, setLinkCopied] = useState(false)
   const [showCamera, setShowCamera] = useState(false)
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
 
   const preview = useMemo(() => (
-    <div className="scale-75 sm:scale-100">
-      <GiftBox wrapperColor={wrapperColor} ribbonColor={ribbonColor} />
+    <div className="scale-90 sm:scale-110">
+      <GiftBox wrapperColor={wrapperColor} ribbonColor={ribbonColor} size={280} />
     </div>
   ), [wrapperColor, ribbonColor])
 
@@ -53,6 +55,7 @@ export default function CreatePage() {
         text: textContent,
         wrapperColor,
         ribbonColor,
+        link: link.trim() || undefined,
         // expiresInDays: expires, // Expiration feature commented out
       }
       
@@ -103,15 +106,37 @@ export default function CreatePage() {
         throw new Error('Response missing URL')
       }
       
-      setLink(data.url)
-      // Automatically copy link to clipboard
+      setGiftUrl(data.url)
+      // Automatically copy link to clipboard (with mobile fallback)
       try {
-        await navigator.clipboard.writeText(data.url)
+        // Try modern clipboard API first
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(data.url)
+        } else {
+          // Fallback for mobile/older browsers
+          const textArea = document.createElement('textarea')
+          textArea.value = data.url
+          textArea.style.position = 'fixed'
+          textArea.style.left = '-999999px'
+          textArea.style.top = '-999999px'
+          document.body.appendChild(textArea)
+          textArea.focus()
+          textArea.select()
+          try {
+            document.execCommand('copy')
+          } catch (err) {
+            console.error('Fallback copy failed:', err)
+          }
+          document.body.removeChild(textArea)
+        }
         setLinkCopied(true)
-        // Reset "Link copied" state after 3 seconds
-        setTimeout(() => setLinkCopied(false), 3000)
+        // Reset "Link copied" state after 5 seconds (longer for mobile users)
+        setTimeout(() => setLinkCopied(false), 5000)
       } catch (err) {
         console.error('Failed to copy link:', err)
+        // Still show success even if copy fails
+        setLinkCopied(true)
+        setTimeout(() => setLinkCopied(false), 5000)
       }
     } catch (err) {
       console.error('Error creating gift:', err)
@@ -209,48 +234,69 @@ export default function CreatePage() {
   }, [handleImage])
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
-      <div className="mx-auto max-w-5xl w-full">
-        <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-6 sm:mb-8 text-center text-[var(--present-orange)]">Create a gift</h1>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 items-start">
-          <div className="flex items-center justify-center min-h-[300px] sm:min-h-[400px]">{preview}</div>
-          <form onSubmit={onSubmit} className="glass rounded-2xl p-4 sm:p-6 space-y-5">
+    <div className="flex h-screen overflow-hidden items-center justify-center p-4 sm:p-6">
+      <div className="mx-auto max-w-7xl w-full">
+        <div className="mb-3 sm:mb-4">
+          <Logo />
+        </div>
+        <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3 sm:mb-4 text-center text-[var(--present-orange)]">Wrap a gift</h1>
+        <div className="grid grid-cols-1 md:grid-cols-[1fr,2.5fr] gap-4 sm:gap-6 items-center">
+          <div className="flex items-center justify-center md:justify-start md:-ml-4 md:-mt-8">{preview}</div>
+          <form onSubmit={onSubmit} className="glass rounded-2xl p-4 sm:p-6 space-y-4">
           <div className="space-y-2">
             <label className="text-sm sm:text-base text-neutral-700 font-semibold">Your message</label>
             <textarea className="glass w-full rounded-xl p-3 sm:p-4 min-h-[120px] text-sm sm:text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50" value={text} onChange={(e)=>setText(e.target.value)} placeholder="Enter your message here..." />
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm text-neutral-700 font-semibold block">Upload image</label>
-            <p className="text-xs text-neutral-500 mb-2">512MB limit</p>
-            <div className="flex gap-2 mb-2">
-              <button
-                type="button"
-                onClick={startCamera}
-                className="text-sm px-4 py-2.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition-colors touch-manipulation min-h-[44px]"
-              >
-                Take Photo
-              </button>
-            </div>
-            <label ref={imageUploadRef} className="block cursor-pointer">
-              <div className="glass rounded-xl p-6 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[200px] flex items-center justify-center">
-                {imageB64 ? (
+            <label className="text-sm sm:text-base text-neutral-700 font-semibold block">Add a picture</label>
+            {imageB64 ? (
+              <label ref={imageUploadRef} className="block cursor-pointer">
+                <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[150px] flex items-center justify-center">
                   <div className="w-full h-full">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={imageB64} alt="Preview" className="max-w-full max-h-[300px] mx-auto rounded-lg object-contain" />
+                    <img src={imageB64} alt="Preview" className="max-w-full max-h-[200px] mx-auto rounded-lg object-contain" />
                     <span className="text-xs text-green-600 mt-2 block">✓ Image loaded - Click to change</span>
                   </div>
-                ) : (
-                  <>
-                    <svg className="w-10 h-10 mx-auto mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                </div>
+                <input type="file" accept="image/*" onChange={(e)=>handleImage(e.target.files?.[0]||undefined)} className="hidden" />
+              </label>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <label ref={imageUploadRef} className="block cursor-pointer">
+                  <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[120px] flex flex-col items-center justify-center">
+                    <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                     </svg>
                     <span className="text-xs text-neutral-600 block">Click to upload or paste image</span>
-                  </>
-                )}
+                  </div>
+                  <input type="file" accept="image/*" onChange={(e)=>handleImage(e.target.files?.[0]||undefined)} className="hidden" />
+                </label>
+                <button
+                  type="button"
+                  onClick={startCamera}
+                  className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[120px] flex flex-col items-center justify-center cursor-pointer"
+                >
+                  <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                  <span className="text-xs text-neutral-600 block">Click to take a picture with webcam or phone</span>
+                </button>
               </div>
-              <input type="file" accept="image/*" onChange={(e)=>handleImage(e.target.files?.[0]||undefined)} className="hidden" />
-            </label>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm sm:text-base text-neutral-700 font-semibold">Link (optional)</label>
+            <input
+              type="url"
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              placeholder="https://example.com"
+              className="glass w-full rounded-xl p-3 sm:p-4 text-sm sm:text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50"
+            />
+            <p className="text-xs text-neutral-500">Add a link to embed (social media, news, etc.)</p>
           </div>
 
           {showCamera && (
@@ -299,7 +345,7 @@ export default function CreatePage() {
           */}
 
           <button disabled={creating} className="rounded-full px-6 sm:px-8 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-orange)] text-white hover:opacity-90 transition-all disabled:opacity-50 shadow-aero hover:scale-105 active:scale-95 w-full touch-manipulation">
-            {linkCopied ? 'Link copied!' : 'Create gift'}
+            {linkCopied ? 'Link copied, share with a friend' : 'Create gift'}
           </button>
           </form>
         </div>

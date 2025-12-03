@@ -70,9 +70,29 @@ export default function UnwrapAnimation({ wrapperColor, ribbonColor, content, on
                   <div className="relative">
                     <div className="absolute inset-0 blur-2xl opacity-30" style={{ background: ribbonColor }} />
                     <div className="relative">
-                      <div className="rounded-3xl shadow-aero" style={{ width: 260, height: 260, background: wrapperColor }} />
-                      <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-1/5 rounded-2xl" style={{ background: ribbonGradient }} />
-                      <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1/5 rounded-2xl" style={{ background: ribbonGradient }} />
+                      <div 
+                        className="shadow-aero" 
+                        style={{ 
+                          width: 260, 
+                          height: 260, 
+                          background: wrapperColor,
+                          borderRadius: '26px', // 260 * 0.1
+                        }} 
+                      />
+                      <div 
+                        className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-1/5" 
+                        style={{ 
+                          background: ribbonGradient,
+                          borderRadius: '21.58px', // 260 * 0.083
+                        }} 
+                      />
+                      <div 
+                        className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1/5" 
+                        style={{ 
+                          background: ribbonGradient,
+                          borderRadius: '21.58px', // 260 * 0.083
+                        }} 
+                      />
                     </div>
                   </div>
                 </div>

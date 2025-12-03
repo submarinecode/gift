@@ -7,6 +7,11 @@ const CLASSIC_COLORS = [
   { name: 'Green', value: '#228B22' },
   { name: 'Purple', value: '#9370DB' },
   { name: 'Gold', value: '#FFD700' },
+  { name: 'Pink', value: '#FF69B4' },
+  { name: 'Orange', value: '#FF8C00' },
+  { name: 'Teal', value: '#008B8B' },
+  { name: 'Brown', value: '#8B4513' },
+  { name: 'Silver', value: '#C0C0C0' },
 ]
 
 export default function ColorPicker({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
@@ -20,7 +25,7 @@ export default function ColorPicker({ label, value, onChange }: { label: string;
   return (
     <div className="flex flex-col gap-2 sm:gap-3">
       <label htmlFor={id} className="text-sm sm:text-base text-neutral-700 font-semibold">{label}</label>
-      <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+      <div className="flex items-center gap-2 sm:gap-3">
         {CLASSIC_COLORS.map((color) => (
           <button
             key={color.value}

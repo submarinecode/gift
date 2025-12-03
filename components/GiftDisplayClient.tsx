@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import UnwrapAnimation from './UnwrapAnimation'
+import LinkEmbed from './LinkEmbed'
 import { Gift } from '@/lib/types'
 
 interface GiftDisplayClientProps {
@@ -41,6 +42,11 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
               <p className="text-base sm:text-lg md:text-xl leading-7 sm:leading-8 whitespace-pre-wrap text-neutral-800 px-2 sm:px-0">
                 {gift.text || gift.content}
               </p>
+            )}
+            {gift.link && (
+              <div className="mt-4 sm:mt-6">
+                <LinkEmbed url={gift.link} />
+              </div>
             )}
             <div className="flex justify-center gap-3 mt-6 sm:mt-8">
               <Link

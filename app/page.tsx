@@ -28,7 +28,7 @@ export default function HomePage() {
           send a digital gift to someone you care about.
         </p>
         <div className="mb-6 sm:mb-8">
-          <Link href="/create" className="block w-full text-center rounded-full px-10 sm:px-12 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-orange)] text-white hover:opacity-90 transition-all shadow-aero hover:scale-105 touch-manipulation">create a gift</Link>
+          <Link href="/create" className="block w-full text-center rounded-full px-10 sm:px-12 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-orange)] text-white hover:opacity-90 transition-all shadow-aero hover:scale-105 touch-manipulation">wrap a gift</Link>
         </div>
         
         <div className="space-y-4 mb-6 sm:mb-8">
@@ -37,15 +37,21 @@ export default function HomePage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="enter your email for updates"
+              placeholder="santa@northpole.com"
               className="flex-1 glass rounded-full px-4 py-2.5 sm:py-3 text-sm sm:text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50"
             />
             <button
               type="submit"
               className="rounded-full px-4 sm:px-6 py-2.5 sm:py-3 font-semibold text-sm sm:text-base bg-neutral-200 text-neutral-800 hover:bg-neutral-300 transition-all touch-manipulation min-h-[44px]"
             >
-              {emailSubmitted ? 'Subscribed!' : 'Newsletter'}
+              {emailSubmitted ? 'Subscribed!' : 'Subscribe'}
             </button>
+            <Link
+              href="/blog"
+              className="flex-1 rounded-full px-4 sm:px-6 py-2.5 sm:py-3 font-semibold text-sm sm:text-base bg-neutral-200 text-neutral-800 hover:bg-neutral-300 transition-all touch-manipulation min-h-[44px] flex items-center justify-center"
+            >
+              What is gift?
+            </Link>
           </form>
         </div>
         

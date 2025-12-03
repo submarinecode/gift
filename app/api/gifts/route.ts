@@ -47,6 +47,7 @@ export async function POST(req: NextRequest) {
       text: body.text,
       wrapperColor: body.wrapperColor || '#DC143C',
       ribbonColor: body.ribbonColor || '#FFD700',
+      link: body.link,
       createdAt: now.toISOString(),
       expiresAt: null, // Expiration feature commented out - was: expiresAt ? expiresAt.toISOString() : null,
       opened: false,

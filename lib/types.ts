@@ -7,6 +7,7 @@ export interface Gift {
   text?: string // Optional text message to display alongside image
   wrapperColor: string
   ribbonColor: string
+  link?: string // Optional link to embed
   expiresAt: string | null
   createdAt: string
   opened: boolean
@@ -19,6 +20,7 @@ export interface CreateGiftRequest {
   text?: string // Optional text message
   wrapperColor: string
   ribbonColor: string
+  link?: string // Optional link to embed
   expiresInDays?: 0 | 1
 }
 
