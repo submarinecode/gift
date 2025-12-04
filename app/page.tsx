@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import GiftBox from '@/components/GiftBox'
+import FallingGifts from '@/components/FallingGifts'
 
 export default function HomePage() {
   const [email, setEmail] = useState('')
@@ -18,8 +19,9 @@ export default function HomePage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
-      <div className="glass max-w-xl w-full rounded-3xl p-6 sm:p-8">
+    <div className="flex min-h-screen items-center justify-center p-4 sm:p-6 relative">
+      <FallingGifts />
+      <div className="glass max-w-xl w-full rounded-3xl p-6 sm:p-8 relative z-10">
         <div className="flex items-center justify-center gap-4 mb-4">
           <GiftBox wrapperColor="#CC5500" ribbonColor="#FFD700" size={100} />
           <h1 className="text-4xl sm:text-5xl font-bold text-[var(--present-orange)]">gift</h1>

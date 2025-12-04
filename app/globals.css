@@ -38,3 +38,16 @@ body {
   );
 }
 
+@keyframes fall {
+  from {
+    transform: translateY(-100px) rotate(var(--rotation, 0deg));
+  }
+  to {
+    transform: translateY(calc(100vh + 100px)) rotate(var(--rotation, 0deg));
+  }
+}
+
+.falling-gift {
+  animation: fall var(--duration, 10s) linear var(--delay, 0s) forwards;
+}
+

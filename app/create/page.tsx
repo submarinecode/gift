@@ -8,6 +8,39 @@ import AudioPlayer from '@/components/AudioPlayer'
 import { ExpirationType } from '@/lib/types'
 import { normalizeUrl } from '@/lib/utils'
 
+// Helper to create content snapshot
+function createContentSnapshot(
+  text: string,
+  imageB64: string,
+  audioB64: string,
+  hangmanWord: string,
+  wordleWord: string,
+  wordleHint: string,
+  crosswordWords: Array<{ word: string; clue: string; row: number; col: number; direction: 'across' | 'down' }>,
+  riddleQuestion: string,
+  riddleAnswer: string,
+  link: string,
+  wrapperColor: string,
+  ribbonColor: string,
+  expirationType: ExpirationType
+): string {
+  return JSON.stringify({
+    text: text.trim(),
+    imageB64: imageB64 ? 'has-image' : '',
+    audioB64: audioB64 ? 'has-audio' : '',
+    hangmanWord: hangmanWord.trim(),
+    wordleWord: wordleWord.trim(),
+    wordleHint: wordleHint.trim(),
+    crosswordWords: crosswordWords.length,
+    riddleQuestion: riddleQuestion.trim(),
+    riddleAnswer: riddleAnswer.trim(),
+    link: link.trim(),
+    wrapperColor,
+    ribbonColor,
+    expirationType,
+  })
+}
+
 export default function CreatePage() {
   const [text, setText] = useState('I love you.')
   const [imageB64, setImageB64] = useState<string>('')
@@ -26,6 +59,7 @@ export default function CreatePage() {
   const [linkCopied, setLinkCopied] = useState(false)
   const [manualCopyClicked, setManualCopyClicked] = useState(false)
   const [showCopyBox, setShowCopyBox] = useState(false)
+  const [contentSnapshot, setContentSnapshot] = useState<string>('')
   const [showCamera, setShowCamera] = useState(false)
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -65,18 +99,24 @@ export default function CreatePage() {
       let audioContent: string | undefined
       
       // Priority: puzzles > image > audio > text
+      // Allow multiple puzzles, but prioritize first one found for contentType
+      let primaryPuzzle: 'hangman' | 'wordle' | 'crossword' | 'riddle' | null = null
       if (hangmanWord.trim()) {
         content = hangmanWord.trim()
         contentType = 'hangman'
+        primaryPuzzle = 'hangman'
       } else if (wordleWord.trim()) {
         content = wordleWord.trim().slice(0, 5).toUpperCase()
         contentType = 'wordle'
+        primaryPuzzle = 'wordle'
       } else if (crosswordWords.length > 0) {
         content = JSON.stringify(crosswordWords)
         contentType = 'crossword'
+        primaryPuzzle = 'crossword'
       } else if (riddleQuestion.trim() && riddleAnswer.trim()) {
         content = riddleQuestion.trim()
         contentType = 'riddle'
+        primaryPuzzle = 'riddle'
       } else if (imageB64) {
         content = imageB64
         contentType = 'image'
@@ -153,13 +193,14 @@ export default function CreatePage() {
         ribbonColor,
         link: normalizedLink,
         expirationType,
-        hangmanWord: contentType === 'hangman' ? hangmanWord.trim() : undefined,
-        wordleWord: contentType === 'wordle' ? wordleWord.trim().slice(0, 5).toUpperCase() : undefined,
-        wordleHint: contentType === 'wordle' ? (wordleHint.trim() || undefined) : undefined,
-        crosswordData: contentType === 'crossword' ? crosswordData : undefined,
-        riddleQuestion: contentType === 'riddle' ? riddleQuestion.trim() : undefined,
-        riddleAnswer: contentType === 'riddle' ? riddleAnswer.trim() : undefined,
-        riddleMaxGuesses: contentType === 'riddle' ? riddleMaxGuesses : undefined,
+        // Include all puzzles, not just the primary one
+        hangmanWord: hangmanWord.trim() ? hangmanWord.trim() : undefined,
+        wordleWord: wordleWord.trim() ? wordleWord.trim().slice(0, 5).toUpperCase() : undefined,
+        wordleHint: wordleHint.trim() ? wordleHint.trim() : undefined,
+        crosswordData: crosswordWords.length > 0 ? crosswordData : undefined,
+        riddleQuestion: riddleQuestion.trim() && riddleAnswer.trim() ? riddleQuestion.trim() : undefined,
+        riddleAnswer: riddleQuestion.trim() && riddleAnswer.trim() ? riddleAnswer.trim() : undefined,
+        riddleMaxGuesses: riddleQuestion.trim() && riddleAnswer.trim() ? riddleMaxGuesses : undefined,
       }
       
       console.log('Sending request:', { 
@@ -210,6 +251,24 @@ export default function CreatePage() {
       }
       
       setGiftUrl(data.url)
+      // Store content snapshot to detect changes
+      const snapshot = createContentSnapshot(
+        text,
+        imageB64,
+        audioB64,
+        hangmanWord,
+        wordleWord,
+        wordleHint,
+        crosswordWords,
+        riddleQuestion,
+        riddleAnswer,
+        link,
+        wrapperColor,
+        ribbonColor,
+        expirationType
+      )
+      setContentSnapshot(snapshot)
+      
       // Copy link to clipboard and show share on mobile
       try {
         // Copy to clipboard
@@ -232,7 +291,6 @@ export default function CreatePage() {
         }
         
         setLinkCopied(true)
-        setTimeout(() => setLinkCopied(false), 5000)
       } catch (err) {
         console.error('Failed to copy link:', err)
         setLinkCopied(false)
@@ -453,6 +511,31 @@ export default function CreatePage() {
     }
   }, [cameraStream])
 
+  // Detect content changes and reset linkCopied
+  useEffect(() => {
+    if (!contentSnapshot) return // Don't check until first gift is created
+    
+    const currentSnapshot = createContentSnapshot(
+      text,
+      imageB64,
+      audioB64,
+      hangmanWord,
+      wordleWord,
+      wordleHint,
+      crosswordWords,
+      riddleQuestion,
+      riddleAnswer,
+      link,
+      wrapperColor,
+      ribbonColor,
+      expirationType
+    )
+    
+    if (currentSnapshot !== contentSnapshot) {
+      setLinkCopied(false)
+    }
+  }, [text, imageB64, audioB64, hangmanWord, wordleWord, wordleHint, crosswordWords, riddleQuestion, riddleAnswer, link, wrapperColor, ribbonColor, expirationType, contentSnapshot])
+
 
   useEffect(() => {
     const handlePaste = async (e: ClipboardEvent) => {
@@ -549,17 +632,24 @@ export default function CreatePage() {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm sm:text-base text-neutral-700 font-semibold block">Add a voice message</label>
-            {audioB64 ? (
-              <div className="relative">
-                <AudioPlayer src={audioB64} />
+            <div className="flex items-center justify-between">
+              <label className="text-sm sm:text-base text-neutral-700 font-semibold block">Add a voice message</label>
+              {audioB64 && (
                 <button
                   type="button"
                   onClick={deleteRecording}
-                  className="text-xs text-red-600 hover:text-red-700 mt-2 underline"
+                  className="flex items-center gap-1.5 text-xs text-red-600 hover:text-red-700 transition-colors"
                 >
-                  Click to remove
+                  <span>Click to remove</span>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
                 </button>
+              )}
+            </div>
+            {audioB64 ? (
+              <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300">
+                <AudioPlayer src={audioB64} />
               </div>
             ) : (
               <div className="flex gap-2">
@@ -596,22 +686,25 @@ export default function CreatePage() {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm sm:text-base text-neutral-700 font-semibold block">Add a picture</label>
+            <div className="flex items-center justify-between">
+              <label className="text-sm sm:text-base text-neutral-700 font-semibold block">Add a picture</label>
+              {imageB64 && (
+                <button
+                  type="button"
+                  onClick={() => setImageB64('')}
+                  className="flex items-center gap-1.5 text-xs text-red-600 hover:text-red-700 transition-colors"
+                >
+                  <span>Click to remove</span>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              )}
+            </div>
             {imageB64 ? (
-              <div className="relative">
-                <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 text-center relative min-h-[150px] flex items-center justify-center">
-                  <div className="w-full h-full">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={imageB64} alt="Preview" className="max-w-full max-h-[200px] mx-auto rounded-lg object-contain" />
-                    <button
-                      type="button"
-                      onClick={() => setImageB64('')}
-                      className="text-xs text-red-600 hover:text-red-700 mt-2 block underline"
-                    >
-                      Click to remove
-                    </button>
-                  </div>
-                </div>
+              <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 text-center relative min-h-[150px] flex flex-col items-center justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={imageB64} alt="Preview" className="max-w-full max-h-[200px] mx-auto rounded-lg object-contain" />
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-2">
@@ -653,107 +746,130 @@ export default function CreatePage() {
 
           <div className="space-y-2">
             <label className="text-sm sm:text-base text-neutral-700 font-semibold block">Send a puzzle:</label>
-            
-            {/* Show selected puzzle */}
-            {(hangmanWord || wordleWord || crosswordWords.length > 0 || (riddleQuestion && riddleAnswer)) && (
-              <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 mb-3">
+
+            {/* 3 puzzle buttons (crossword disabled for now) */}
+            <div className="grid grid-cols-3 gap-2">
+              <div className="space-y-1">
                 {hangmanWord && (
-                  <p className="text-sm text-neutral-700 mb-2">Hangman: <span className="font-semibold">{hangmanWord}</span></p>
+                  <p className="text-xs text-neutral-600 text-center">Hangman</p>
                 )}
+                {hangmanWord ? (
+                  <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300">
+                    <p className="text-sm text-neutral-700 mb-3 text-center">{hangmanWord}</p>
+                    <button
+                      type="button"
+                      onClick={() => setHangmanWord('')}
+                      className="flex items-center gap-2 text-xs text-red-600 hover:text-red-700 transition-colors mx-auto"
+                    >
+                      <span>Click to remove</span>
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowHangmanModal(true)}
+                    className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[80px] flex flex-col items-center justify-center cursor-pointer w-full"
+                  >
+                    <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                    </svg>
+                    <span className="text-xs text-neutral-600 block">Hangman</span>
+                  </button>
+                )}
+              </div>
+              
+              <div className="space-y-1">
                 {wordleWord && (
-                  <p className="text-sm text-neutral-700 mb-2">Wordle: <span className="font-semibold">{wordleWord.slice(0, 5).toUpperCase()}</span></p>
+                  <p className="text-xs text-neutral-600 text-center">Wordle</p>
                 )}
+                {wordleWord ? (
+                  <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300">
+                    <p className="text-sm text-neutral-700 mb-3 text-center font-mono">{wordleWord.slice(0, 5).toUpperCase()}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWordleWord('')
+                        setWordleHint('')
+                      }}
+                      className="flex items-center gap-2 text-xs text-red-600 hover:text-red-700 transition-colors mx-auto"
+                    >
+                      <span>Click to remove</span>
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowWordleModal(true)}
+                    className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[80px] flex flex-col items-center justify-center cursor-pointer w-full"
+                  >
+                    <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span className="text-xs text-neutral-600 block">Wordle</span>
+                  </button>
+                )}
+              </div>
+              
+              {/* Crossword disabled for now */}
+              {/* <div className="space-y-1">
                 {crosswordWords.length > 0 && (
-                  <p className="text-sm text-neutral-700 mb-2">Crossword: <span className="font-semibold">{crosswordWords.length} words</span></p>
-                )}
-                {riddleQuestion && riddleAnswer && (
-                  <p className="text-sm text-neutral-700 mb-2">Riddle: <span className="font-semibold">{riddleQuestion.slice(0, 30)}...</span></p>
+                  <p className="text-xs text-neutral-600 text-center">Crossword</p>
                 )}
                 <button
                   type="button"
                   onClick={() => {
-                    setHangmanWord('')
-                    setWordleWord('')
-                    setCrosswordWords([])
-                    setRiddleQuestion('')
-                    setRiddleAnswer('')
+                    setShowCrosswordModal(true)
                   }}
-                  className="text-xs text-red-600 hover:text-red-700 underline"
+                  className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[80px] flex flex-col items-center justify-center cursor-pointer w-full"
                 >
-                  Click to remove
+                  <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                  </svg>
+                  <span className="text-xs text-neutral-600 block">Crossword</span>
                 </button>
+              </div> */}
+              
+              <div className="space-y-1">
+                {riddleQuestion && riddleAnswer && (
+                  <p className="text-xs text-neutral-600 text-center">Question/Riddle</p>
+                )}
+                {riddleQuestion && riddleAnswer ? (
+                  <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300">
+                    <p className="text-sm text-neutral-700 mb-3 text-center">{riddleQuestion}{riddleQuestion.trim().endsWith('?') ? '' : '?'}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRiddleQuestion('')
+                        setRiddleAnswer('')
+                        setRiddleMaxGuesses(3)
+                      }}
+                      className="flex items-center gap-2 text-xs text-red-600 hover:text-red-700 transition-colors mx-auto"
+                    >
+                      <span>Click to remove</span>
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowRiddleModal(true)}
+                    className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[80px] flex flex-col items-center justify-center cursor-pointer w-full"
+                  >
+                    <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span className="text-xs text-neutral-600 block">Question/Riddle</span>
+                  </button>
+                )}
               </div>
-            )}
-
-            {/* 3 puzzle buttons (crossword disabled for now) */}
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setWordleWord('')
-                  setCrosswordWords([])
-                  setRiddleQuestion('')
-                  setRiddleAnswer('')
-                  setShowHangmanModal(true)
-                }}
-                className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[80px] flex flex-col items-center justify-center cursor-pointer"
-              >
-                <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                </svg>
-                <span className="text-xs text-neutral-600 block">Hangman</span>
-              </button>
-              
-              <button
-                type="button"
-                onClick={() => {
-                  setHangmanWord('')
-                  setCrosswordWords([])
-                  setRiddleQuestion('')
-                  setRiddleAnswer('')
-                  setShowWordleModal(true)
-                }}
-                className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[80px] flex flex-col items-center justify-center cursor-pointer"
-              >
-                <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                <span className="text-xs text-neutral-600 block">Wordle</span>
-              </button>
-              
-              {/* Crossword disabled for now */}
-              {/* <button
-                type="button"
-                onClick={() => {
-                  setHangmanWord('')
-                  setWordleWord('')
-                  setRiddleQuestion('')
-                  setRiddleAnswer('')
-                  setShowCrosswordModal(true)
-                }}
-                className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[80px] flex flex-col items-center justify-center cursor-pointer"
-              >
-                <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                </svg>
-                <span className="text-xs text-neutral-600 block">Crossword</span>
-              </button> */}
-              
-              <button
-                type="button"
-                onClick={() => {
-                  setHangmanWord('')
-                  setWordleWord('')
-                  setCrosswordWords([])
-                  setShowRiddleModal(true)
-                }}
-                className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[80px] flex flex-col items-center justify-center cursor-pointer"
-              >
-                <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span className="text-xs text-neutral-600 block">Question/Riddle</span>
-              </button>
             </div>
           </div>
 
@@ -921,9 +1037,12 @@ export default function CreatePage() {
                           <button
                             type="button"
                             onClick={() => setCrosswordWords(crosswordWords.filter((_, i) => i !== idx))}
-                            className="text-xs text-red-600 hover:text-red-700 underline"
+                            className="text-red-600 hover:text-red-700 transition-colors"
+                            title="Remove word"
                           >
-                            Remove
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
                           </button>
                         </div>
                         <p className="text-sm text-neutral-600">{word.clue}</p>
@@ -1162,34 +1281,37 @@ export default function CreatePage() {
           </div>
           */}
 
-          <div className="flex gap-4 items-center">
-            <button disabled={creating} className="flex-1 rounded-full px-6 sm:px-8 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-orange)] text-white hover:opacity-90 transition-all disabled:opacity-50 shadow-aero hover:scale-105 active:scale-95 touch-manipulation">
-              {linkCopied ? 'Gift link copied, share it with a friend' : 'Create gift'}
-            </button>
-            {giftUrl && (
-              <button
-                type="button"
-                onClick={() => window.open(giftUrl, '_blank', 'noopener,noreferrer')}
-                className="rounded-full px-4 sm:px-6 py-3 sm:py-4 font-semibold text-sm sm:text-base bg-neutral-200 text-neutral-800 hover:bg-neutral-300 transition-all touch-manipulation flex items-center gap-2 whitespace-nowrap"
-                title="Open gift in new tab"
-              >
-                <span>open it myself</span>
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                </svg>
+          <div className="flex flex-col gap-2">
+            <div className="flex gap-4 items-center">
+              <button disabled={creating} className="flex-1 rounded-full px-6 sm:px-8 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-orange)] text-white hover:opacity-90 transition-all disabled:opacity-50 shadow-aero hover:scale-105 active:scale-95 touch-manipulation">
+                {linkCopied ? 'Gift link copied, share it with a friend!' : 'Create gift'}
               </button>
+              {giftUrl && (
+                <button
+                  type="button"
+                  onClick={() => window.open(giftUrl, '_blank', 'noopener,noreferrer')}
+                  className="rounded-full px-4 sm:px-6 py-3 sm:py-4 font-semibold text-sm sm:text-base bg-neutral-200 text-neutral-800 hover:bg-neutral-300 transition-all touch-manipulation flex items-center gap-2 whitespace-nowrap"
+                  title="Open gift in new tab"
+                >
+                  <span>open it myself</span>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                  </svg>
+                </button>
+              )}
+            </div>
+            {giftUrl && !showCopyBox && (
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowCopyBox(true)}
+                  className="text-sm text-neutral-600 hover:text-neutral-800 transition-colors"
+                >
+                  Show link
+                </button>
+              </div>
             )}
           </div>
-          
-          {giftUrl && !showCopyBox && (
-            <button
-              type="button"
-              onClick={() => setShowCopyBox(true)}
-              className="text-sm text-neutral-600 hover:text-neutral-800 underline"
-            >
-              Show link
-            </button>
-          )}
           
           {giftUrl && showCopyBox && (
             <div className="space-y-2 pt-2">

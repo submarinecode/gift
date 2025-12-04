@@ -213,29 +213,29 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
               </div>
             )}
             
-            {/* Hangman */}
-            {gift.contentType === 'hangman' && gift.hangmanWord && (
+            {/* Hangman - show if exists, regardless of contentType */}
+            {gift.hangmanWord && (
               <div className="flex flex-col items-center gap-3">
                 <HangmanGame word={gift.hangmanWord} />
               </div>
             )}
             
-            {/* Wordle */}
-            {gift.contentType === 'wordle' && gift.wordleWord && (
+            {/* Wordle - show if exists, regardless of contentType */}
+            {gift.wordleWord && (
               <div className="flex flex-col items-center gap-3">
                 <WordleGame word={gift.wordleWord} hint={gift.wordleHint} openedAt={localOpenedAt || gift.openedAt} />
               </div>
             )}
             
-            {/* Crossword */}
-            {gift.contentType === 'crossword' && gift.crosswordData && (
+            {/* Crossword - show if exists, regardless of contentType */}
+            {gift.crosswordData && (
               <div className="flex flex-col items-center gap-3">
                 <CrosswordGame words={gift.crosswordData.words} grid={gift.crosswordData.grid} openedAt={localOpenedAt || gift.openedAt} />
               </div>
             )}
             
-            {/* Riddle */}
-            {gift.contentType === 'riddle' && gift.riddleQuestion && gift.riddleAnswer && (
+            {/* Riddle - show if exists, regardless of contentType */}
+            {gift.riddleQuestion && gift.riddleAnswer && (
               <div className="flex flex-col items-center gap-3">
                 <RiddleGame 
                   question={gift.riddleQuestion} 
@@ -254,9 +254,9 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
             <div className="flex justify-center gap-3 mt-6 sm:mt-8">
               <Link
                 href="/create"
-                className="rounded-full px-6 sm:px-8 py-3 sm:py-4 font-bold text-base sm:text-lg bg-white text-neutral-800 hover:opacity-90 transition-all shadow-aero hover:scale-105 active:scale-95 touch-manipulation"
+                className="rounded-full px-6 sm:px-8 py-3 sm:py-4 font-normal text-base sm:text-lg bg-white text-neutral-800 hover:opacity-90 transition-all shadow-aero hover:scale-105 active:scale-95 touch-manipulation"
               >
-                Send a gift back
+                Create a gift
               </Link>
             </div>
           </div>

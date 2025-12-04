@@ -84,10 +84,11 @@ export default function LinkEmbed({ url }: LinkEmbedProps) {
   }
 
   if (embedHtml) {
+    const isYouTube = url.includes('youtube.com') || url.includes('youtu.be')
     return (
       <div
         ref={embedRef}
-        className="w-full max-w-2xl mx-auto"
+        className={`w-full mx-auto ${isYouTube ? 'max-w-4xl' : 'max-w-2xl'}`}
         dangerouslySetInnerHTML={{ __html: embedHtml }}
       />
     )
