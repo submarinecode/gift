@@ -14,18 +14,18 @@ export const metadata: Metadata = {
     type: 'website',
     images: [
       {
-        url: '/icon.svg',
-        width: 100,
-        height: 100,
+        url: '/image.png',
+        width: 1200,
+        height: 631,
         alt: 'gift',
       },
     ],
   },
   twitter: {
-    card: 'summary',
+    card: 'summary_large_image',
     title: 'gift',
     description: 'Send a daily gift of love',
-    images: ['/icon.svg'],
+    images: ['/image.png'],
   },
 }
 

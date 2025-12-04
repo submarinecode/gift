@@ -16,7 +16,7 @@ body {
 }
 
 .glass {
-  @apply bg-white/10 backdrop-blur-xl shadow-aero border border-white/15;
+  @apply bg-white/40 backdrop-blur-xl shadow-aero border border-white/15;
 }
 
 .bokeh {
@@ -48,5 +48,6 @@ body {
 
 .falling-gift {
   animation: fall var(--duration, 10s) linear var(--delay, 0s) forwards;
+  animation-play-state: running !important;
 }
 

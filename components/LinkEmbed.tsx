@@ -27,22 +27,35 @@ export default function LinkEmbed({ url }: LinkEmbedProps) {
           
           // Load Twitter widget script if needed
           if (url.includes('twitter.com') || url.includes('x.com')) {
-            if (!scriptLoadedRef.current && typeof window !== 'undefined') {
-              const script = document.createElement('script')
-              script.src = 'https://platform.twitter.com/widgets.js'
-              script.async = true
-              script.charset = 'utf-8'
-              script.onload = () => {
-                scriptLoadedRef.current = true
-                // Trigger widget rendering
-                if ((window as any).twttr && (window as any).twttr.widgets) {
-                  (window as any).twttr.widgets.load(embedRef.current)
+            // Wait a bit for the HTML to be set, then load Twitter widgets
+            setTimeout(() => {
+              if (!scriptLoadedRef.current && typeof window !== 'undefined') {
+                const script = document.createElement('script')
+                script.src = 'https://platform.twitter.com/widgets.js'
+                script.async = true
+                script.charset = 'utf-8'
+                script.id = 'twitter-wjs'
+                script.onload = () => {
+                  scriptLoadedRef.current = true
+                  // Trigger widget rendering after a short delay
+                  setTimeout(() => {
+                    if ((window as any).twttr && (window as any).twttr.widgets) {
+                      (window as any).twttr.widgets.load(embedRef.current)
+                    }
+                  }, 100)
                 }
+                // Remove existing script if present
+                const existingScript = document.getElementById('twitter-wjs')
+                if (existingScript) {
+                  existingScript.remove()
+                }
+                document.body.appendChild(script)
+              } else if ((window as any).twttr && (window as any).twttr.widgets) {
+                setTimeout(() => {
+                  (window as any).twttr.widgets.load(embedRef.current)
+                }, 100)
               }
-              document.body.appendChild(script)
-            } else if ((window as any).twttr && (window as any).twttr.widgets) {
-              (window as any).twttr.widgets.load(embedRef.current)
-            }
+            }, 100)
           }
         } else if (data.error) {
           setError(data.error)
@@ -85,10 +98,17 @@ export default function LinkEmbed({ url }: LinkEmbedProps) {
 
   if (embedHtml) {
     const isYouTube = url.includes('youtube.com') || url.includes('youtu.be')
+    const isTwitter = url.includes('twitter.com') || url.includes('x.com')
     return (
       <div
         ref={embedRef}
-        className={`w-full mx-auto ${isYouTube ? 'max-w-4xl' : 'max-w-2xl'}`}
+        className={`w-full mx-auto ${isYouTube ? 'max-w-4xl' : 'max-w-2xl'} ${isTwitter ? 'min-h-[200px]' : ''}`}
+        style={{
+          border: '1px solid #e1e8ed',
+          borderRadius: '12px',
+          padding: isTwitter ? '12px' : '0',
+          backgroundColor: isTwitter ? 'white' : 'transparent',
+        }}
         dangerouslySetInnerHTML={{ __html: embedHtml }}
       />
     )

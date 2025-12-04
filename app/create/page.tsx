@@ -59,7 +59,6 @@ export default function CreatePage() {
   const [giftUrl, setGiftUrl] = useState<string>('')
   const [linkCopied, setLinkCopied] = useState(false)
   const [manualCopyClicked, setManualCopyClicked] = useState(false)
-  const [showCopyBox, setShowCopyBox] = useState(false)
   const [contentSnapshot, setContentSnapshot] = useState<string>('')
   const [showCamera, setShowCamera] = useState(false)
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null)
@@ -143,6 +142,12 @@ export default function CreatePage() {
         textContent = text.trim()
       }
 
+      // Always include image if provided, regardless of primary content type
+      let imageContent: string | undefined = undefined
+      if (imageB64 && contentType !== 'image') {
+        imageContent = imageB64
+      }
+
       // Normalize link URL - add https:// if needed
       let normalizedLink: string | undefined = undefined
       if (link.trim()) {
@@ -191,6 +196,7 @@ export default function CreatePage() {
         contentType,
         text: textContent,
         audioContent,
+        imageContent,
         wrapperColor,
         ribbonColor,
         link: normalizedLink,
@@ -741,48 +747,6 @@ export default function CreatePage() {
                 </button>
               </div>
             )}
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm sm:text-base text-neutral-700 font-semibold">Link</label>
-            <input
-              type="url"
-              value={link}
-              onChange={(e) => setLink(e.target.value)}
-              placeholder="https://example.com"
-              className="glass w-full rounded-xl p-3 sm:p-4 text-sm sm:text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50"
-            />
-            <p className="text-xs text-neutral-500">Add a link to embed (social media, news, etc.)</p>
-            {link.trim() && (() => {
-              try {
-                const normalizedLink = normalizeUrl(link.trim()) || link.trim()
-                const urlObj = new URL(normalizedLink)
-                const hostname = urlObj.hostname.toLowerCase()
-                const shouldEmbed = hostname.includes('youtube.com')
-                
-                if (shouldEmbed) {
-                  return (
-                    <div className="mt-4 glass rounded-xl p-4 border-2 border-solid border-neutral-300">
-                      <p className="text-xs text-neutral-600 mb-2 font-semibold">Preview:</p>
-                      <LinkEmbed url={normalizedLink} />
-                    </div>
-                  )
-                } else {
-                  return (
-                    <div className="mt-2 text-xs text-neutral-500">
-                      Link will be displayed as: <a href={normalizedLink} target="_blank" rel="noopener noreferrer" className="text-[var(--present-orange)] hover:underline break-all">{normalizedLink}</a>
-                    </div>
-                  )
-                }
-              } catch (error) {
-                // Invalid URL - just show the link as text without breaking
-                return (
-                  <div className="mt-2 text-xs text-neutral-500">
-                    Link will be displayed as: <span className="text-[var(--present-orange)] break-all">{link.trim()}</span>
-                  </div>
-                )
-              }
-            })()}
           </div>
 
           <div className="space-y-2">
@@ -1394,20 +1358,9 @@ export default function CreatePage() {
                 </button>
               )}
             </div>
-            {giftUrl && !showCopyBox && (
-              <div className="flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => setShowCopyBox(true)}
-                  className="text-sm text-neutral-600 hover:text-neutral-800 transition-colors"
-                >
-                  Show link
-                </button>
-              </div>
-            )}
           </div>
           
-          {giftUrl && showCopyBox && (
+          {giftUrl && (
             <div className="space-y-2 pt-2">
               <label className="text-sm sm:text-base text-neutral-700 font-semibold">Copy link</label>
               <div className="flex gap-2">

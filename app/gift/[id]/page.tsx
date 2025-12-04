@@ -18,11 +18,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     }
   }
 
-  const description = gift.contentType === 'text' 
-    ? (gift.text || gift.content).slice(0, 200)
-    : gift.text || 'A special gift for you'
+  const description = 'Someone has sent you a gift'
 
-  const imageUrl = gift.contentType === 'image' ? gift.content : '/icon.svg'
+  const imageUrl = gift.contentType === 'image' ? gift.content : '/image.png'
 
   return {
     title: 'You received a gift! - gift',
@@ -34,14 +32,14 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       images: [
         {
           url: imageUrl,
-          width: gift.contentType === 'image' ? 1200 : 100,
-          height: gift.contentType === 'image' ? 630 : 100,
+          width: gift.contentType === 'image' ? 1200 : 1200,
+          height: gift.contentType === 'image' ? 630 : 631,
           alt: 'Gift',
         },
       ],
     },
     twitter: {
-      card: gift.contentType === 'image' ? 'summary_large_image' : 'summary',
+      card: 'summary_large_image',
       title: 'You received a gift!',
       description,
       images: [imageUrl],

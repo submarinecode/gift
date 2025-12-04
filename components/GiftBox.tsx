@@ -6,9 +6,10 @@ interface Props {
   ribbonColor: string
   size?: number
   pulsing?: boolean
+  noShadow?: boolean
 }
 
-export default function GiftBox({ wrapperColor, ribbonColor, size = 240, pulsing = true }: Props) {
+export default function GiftBox({ wrapperColor, ribbonColor, size = 240, pulsing = true, noShadow = false }: Props) {
   const dimension = useMemo(() => ({ width: size, height: size }), [size])
   // Calculate border radius proportionally (rounded-3xl is 24px, default size is 240px, so ratio is 0.1)
   const borderRadius = useMemo(() => size * 0.1, [size])
@@ -22,7 +23,7 @@ export default function GiftBox({ wrapperColor, ribbonColor, size = 240, pulsing
     >
       {/* Box */}
       <div
-        className="absolute inset-0 shadow-aero"
+        className={`absolute inset-0 ${noShadow ? '' : 'shadow-aero'}`}
         style={{
           background: `linear-gradient(180deg, ${wrapperColor} 0%, ${shade(wrapperColor, -10)} 100%)`,
           borderRadius: `${borderRadius}px`,
@@ -30,7 +31,7 @@ export default function GiftBox({ wrapperColor, ribbonColor, size = 240, pulsing
       />
       {/* Ribbon vertical */}
       <div 
-        className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-1/5 shadow-aero" 
+        className={`absolute inset-y-0 left-1/2 -translate-x-1/2 w-1/5 ${noShadow ? '' : 'shadow-aero'}`} 
         style={{ 
           background: `repeating-linear-gradient(90deg, ${ribbonColor} 0, ${ribbonColor} 8px, ${shade(ribbonColor, -10)} 8px, ${shade(ribbonColor, -10)} 16px)`,
           borderRadius: `${ribbonBorderRadius}px`,
@@ -38,7 +39,7 @@ export default function GiftBox({ wrapperColor, ribbonColor, size = 240, pulsing
       />
       {/* Ribbon horizontal */}
       <div 
-        className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1/5 shadow-aero" 
+        className={`absolute inset-x-0 top-1/2 -translate-y-1/2 h-1/5 ${noShadow ? '' : 'shadow-aero'}`} 
         style={{ 
           background: `repeating-linear-gradient(90deg, ${ribbonColor} 0, ${ribbonColor} 8px, ${shade(ribbonColor, -10)} 8px, ${shade(ribbonColor, -10)} 16px)`,
           borderRadius: `${ribbonBorderRadius}px`,

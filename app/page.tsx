@@ -26,7 +26,7 @@ export default function HomePage() {
   return (
     <div className="flex min-h-screen items-center justify-center p-4 sm:p-6 relative">
       <FallingGifts boxRef={boxRef} />
-      <div ref={boxRef} className="bg-white/10 shadow-aero border border-white/15 max-w-xl w-full rounded-3xl p-6 sm:p-8 relative z-10">
+      <div ref={boxRef} className="bg-white/10 shadow-aero border border-white/15 max-w-xl w-full rounded-3xl p-6 sm:p-8 relative z-10 backdrop-blur-xl">
         <div className="flex items-center justify-center gap-4 mb-4">
           <GiftBox wrapperColor="#CC5500" ribbonColor="#FFD700" size={100} />
           <h1 className="text-4xl sm:text-5xl font-bold text-[var(--present-orange)]">gift</h1>

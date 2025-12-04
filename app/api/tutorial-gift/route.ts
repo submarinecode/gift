@@ -6,13 +6,9 @@ const TUTORIAL_GIFT_ID = 'tutorial-gift'
 
 export async function GET(req: NextRequest) {
   try {
-    // Check if tutorial gift already exists
-    let tutorialGift = await kvGet<Gift>(`gift:${TUTORIAL_GIFT_ID}`)
-    
-    if (!tutorialGift) {
-      // Create the tutorial gift
-      const now = new Date()
-      const tutorialText = `Welcome to gift! 🎁
+    // Always recreate the tutorial gift to ensure it exists and is up to date
+    const now = new Date()
+    const tutorialText = `Welcome to gift! 🎁
 
 Here's how to use this site:
 
@@ -30,24 +26,23 @@ You can also:
 
 Have fun sending gifts! 💝`
 
-      tutorialGift = {
-        id: TUTORIAL_GIFT_ID,
-        content: '',
-        contentType: 'text',
-        text: tutorialText,
-        wrapperColor: '#CC5500',
-        ribbonColor: '#FFD700',
-        createdAt: now.toISOString(),
-        expiresAt: null,
-        expirationType: 'permanent',
-        openedAt: null,
-        opened: false,
-        thanks: 0,
-      }
-      
-      // Store the tutorial gift (no expiration)
-      await kvSet(`gift:${TUTORIAL_GIFT_ID}`, tutorialGift)
+    const tutorialGift: Gift = {
+      id: TUTORIAL_GIFT_ID,
+      content: '',
+      contentType: 'text',
+      text: tutorialText,
+      wrapperColor: '#CC5500',
+      ribbonColor: '#FFD700',
+      createdAt: now.toISOString(),
+      expiresAt: null,
+      expirationType: 'permanent',
+      openedAt: null,
+      opened: false,
+      thanks: 0,
     }
+    
+    // Store/update the tutorial gift (no expiration)
+    await kvSet(`gift:${TUTORIAL_GIFT_ID}`, tutorialGift)
     
     // Get the origin for the URL
     const origin = req.headers.get('origin') || req.nextUrl.origin || 'http://localhost:3000'

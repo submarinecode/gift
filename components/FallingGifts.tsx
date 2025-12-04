@@ -54,26 +54,11 @@ export default function FallingGifts({ boxRef }: FallingGiftsProps) {
   const animationFrameRef = useRef<number>()
   const startTimeRef = useRef<number>(Date.now())
   const giftsRef = useRef<FallingGift[]>([])
-
-  function isPositionValid(left: number): boolean {
-    // Check if position is far enough from existing gifts
-    for (const pos of giftPositionsRef.current) {
-      if (Math.abs(left - pos) < 15) { // Minimum 15% spacing
-        return false
-      }
-    }
-    return true
-  }
+  const giftElementRefs = useRef<Map<number, HTMLDivElement>>(new Map())
 
   function getValidLeft(): number {
-    let attempts = 0
-    let left = getRandomLeft()
-    while (!isPositionValid(left) && attempts < 20) {
-      left = getRandomLeft()
-      attempts++
-    }
-    giftPositionsRef.current.add(left)
-    return left
+    // Just return a random position - no need to track since we're not removing gifts
+    return getRandomLeft()
   }
 
   const spawnNewGift = (clickX?: number) => {
@@ -98,16 +83,6 @@ export default function FallingGifts({ boxRef }: FallingGiftsProps) {
       giftsRef.current = updated
       return updated
     })
-    
-    // Remove gift after animation completes
-    setTimeout(() => {
-      setGifts((prev) => {
-        const updated = prev.filter(g => g.id !== newGift.id)
-        giftsRef.current = updated
-        return updated
-      })
-      giftPositionsRef.current.delete(left)
-    }, animationDuration * 1000)
   }
 
   useEffect(() => {
@@ -156,12 +131,30 @@ export default function FallingGifts({ boxRef }: FallingGiftsProps) {
 
   useEffect(() => {
     startTimeRef.current = Date.now()
+    let lastVisibilityChange = Date.now()
+    let wasHidden = false
+    
+    // Handle page visibility to ensure animations continue
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        wasHidden = true
+        lastVisibilityChange = Date.now()
+      } else {
+        // Page became visible again - adjust start time to account for hidden period
+        if (wasHidden) {
+          const hiddenDuration = Date.now() - lastVisibilityChange
+          startTimeRef.current += hiddenDuration
+          wasHidden = false
+        }
+      }
+    }
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange)
     
     // Initialize with gifts spread across the animation duration
     const initialGifts: FallingGift[] = []
-    giftPositionsRef.current.clear()
     const animationDuration = getRandomDuration() // 10 seconds
-    const totalGifts = 35
+    const totalGifts = 50 // Good amount of gifts for continuous flow
     
     // Distribute initial gifts evenly across the animation duration
     for (let i = 0; i < totalGifts; i++) {
@@ -179,59 +172,54 @@ export default function FallingGifts({ boxRef }: FallingGiftsProps) {
         top: -100,
       }
       initialGifts.push(gift)
-      
-      // Remove gift after animation completes
-      setTimeout(() => {
-        setGifts((prev) => {
-          const updated = prev.filter(g => g.id !== gift.id)
-          giftsRef.current = updated
-          return updated
-        })
-        giftPositionsRef.current.delete(left)
-      }, (animationDuration + delay) * 1000)
     }
     setGifts(initialGifts)
     giftsRef.current = initialGifts
 
-    // Spawn new gifts at constant rate to maintain flow
-    // With 10 second duration and 35 gifts, we need 3.5 gifts per second
-    // So spawn every ~0.286 seconds (285ms)
+    // Spawn new gifts continuously at a constant rate
+    // Keep dropping more gifts without removing any
     const spawnInterval = setInterval(() => {
+      // Only spawn if page is visible (or spawn anyway, browser will handle it)
       setGifts((prev) => {
-        // Always maintain at least 35 gifts on screen
-        if (prev.length < 35) {
-          const color = getRandomColor()
-          const left = getValidLeft()
-          const newGift: FallingGift = {
-            id: nextIdRef.current++,
-            left,
-            rotation: getRandomRotation(),
-            wrapperColor: color.wrapper,
-            ribbonColor: color.ribbon,
-            animationDuration: animationDuration,
-            delay: 0,
-            top: -100,
+        // Always spawn at least one gift to maintain continuous flow
+        const giftsToSpawn = 1
+        
+        const newGifts: FallingGift[] = []
+        for (let i = 0; i < giftsToSpawn; i++) {
+          try {
+            const color = getRandomColor()
+            const left = getValidLeft()
+            const newGift: FallingGift = {
+              id: nextIdRef.current++,
+              left,
+              rotation: getRandomRotation(),
+              wrapperColor: color.wrapper,
+              ribbonColor: color.ribbon,
+              animationDuration: animationDuration,
+              delay: 0,
+              top: -100,
+            }
+            
+            newGifts.push(newGift)
+          } catch (e) {
+            // If we can't find a valid position, skip this gift
+            console.warn('Could not spawn gift:', e)
           }
-          
-          // Remove gift after animation completes
-          setTimeout(() => {
-            setGifts((p) => {
-              const updated = p.filter(g => g.id !== newGift.id)
-              giftsRef.current = updated
-              return updated
-            })
-            giftPositionsRef.current.delete(left)
-          }, animationDuration * 1000)
-          
-          const updated = [...prev, newGift]
+        }
+        
+        if (newGifts.length > 0) {
+          const updated = [...prev, ...newGifts]
           giftsRef.current = updated
           return updated
         }
         return prev
       })
-    }, 285) // Spawn every ~0.285 seconds for constant flow (3.5 per second = 35 per 10 seconds)
+    }, 300) // Spawn every 300ms (~3.3 times per second) for continuous flow
 
-    return () => clearInterval(spawnInterval)
+    return () => {
+      clearInterval(spawnInterval)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
   }, [])
 
   // Handle clicks to spawn new gifts
@@ -255,6 +243,13 @@ export default function FallingGifts({ boxRef }: FallingGiftsProps) {
         return (
           <div
             key={gift.id}
+            ref={(el) => {
+              if (el) {
+                giftElementRefs.current.set(gift.id, el)
+              } else {
+                giftElementRefs.current.delete(gift.id)
+              }
+            }}
             className="absolute falling-gift pointer-events-none"
             style={{
               left: `${gift.left}%`,
@@ -263,7 +258,6 @@ export default function FallingGifts({ boxRef }: FallingGiftsProps) {
               '--duration': `${gift.animationDuration}s`,
               '--delay': `${gift.delay}s`,
               willChange: 'transform',
-              filter: isBehind ? 'blur(8px)' : 'none',
             } as React.CSSProperties & { '--rotation': string; '--duration': string; '--delay': string }}
           >
             <GiftBox
@@ -271,6 +265,7 @@ export default function FallingGifts({ boxRef }: FallingGiftsProps) {
               ribbonColor={gift.ribbonColor}
               size={GIFT_SIZE}
               pulsing={false}
+              noShadow={true}
             />
           </div>
         )

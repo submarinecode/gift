@@ -77,6 +77,7 @@ export async function POST(req: NextRequest) {
       contentType: body.contentType,
       text: body.text,
       audioContent: body.audioContent,
+      imageContent: body.imageContent,
       wrapperColor: body.wrapperColor || '#DC143C',
       ribbonColor: body.ribbonColor || '#FFD700',
       link: body.link,

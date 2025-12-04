@@ -255,7 +255,7 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
         ribbonColor={gift.ribbonColor}
         onComplete={handleOpenGift}
         content={
-          <div className="space-y-4 sm:space-y-6 text-center px-2 sm:px-0">
+          <div className="space-y-4 sm:space-y-6 px-2 sm:px-0">
             {/* Bomb countdown warning */}
             {gift.expirationType === '1m' && opened && bombTimeLeft !== null && bombTimeLeft > 0 && !hasExploded && (
               <div className="glass rounded-xl p-4 border-2 border-red-400 bg-red-50/20 mb-4">
@@ -271,10 +271,10 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
               </div>
             )}
             
-            {/* Image */}
-            {gift.contentType === 'image' && (
+            {/* Image - show if contentType is image OR if imageContent exists (when puzzle is primary) */}
+            {(gift.contentType === 'image' || gift.imageContent) && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={gift.content} alt="Gift" className="max-h-[50vh] sm:max-h-[60vh] w-auto mx-auto rounded-xl shadow-lg" />
+              <img src={gift.contentType === 'image' ? gift.content : gift.imageContent!} alt="Gift" className="max-h-[50vh] sm:max-h-[60vh] w-auto mx-auto rounded-xl shadow-lg" />
             )}
             
             {/* Audio - show if contentType is audio OR if audioContent exists (when image is primary) */}
@@ -284,53 +284,12 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
               </div>
             )}
             
-            {/* Link - show above hangman, only embed for specific platforms */}
-            {gift.link && (() => {
-              try {
-                const urlObj = new URL(gift.link)
-                const hostname = urlObj.hostname.toLowerCase()
-                const shouldEmbed = hostname.includes('youtube.com') || 
-                                   hostname.includes('youtu.be') ||
-                                   hostname.includes('instagram.com') ||
-                                   hostname.includes('x.com') ||
-                                   hostname.includes('twitter.com') ||
-                                   hostname.includes('facebook.com')
-                
-                if (shouldEmbed) {
-                  return (
-                    <div className="mt-4 sm:mt-6">
-                      <LinkEmbed url={gift.link} />
-                    </div>
-                  )
-                } else {
-                  return (
-                    <div className="mt-4 sm:mt-6">
-                      <a
-                        href={gift.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[var(--present-orange)] hover:underline break-all text-base sm:text-lg"
-                      >
-                        {gift.link}
-                      </a>
-                    </div>
-                  )
-                }
-              } catch {
-                return (
-                  <div className="mt-4 sm:mt-6">
-                    <a
-                      href={gift.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[var(--present-orange)] hover:underline break-all text-base sm:text-lg"
-                    >
-                      {gift.link}
-                    </a>
-                  </div>
-                )
-              }
-            })()}
+            {/* Link - show embed for all links */}
+            {gift.link && (
+              <div className="mt-4 sm:mt-6">
+                <LinkEmbed url={gift.link} />
+              </div>
+            )}
             
             {/* Hangman - show if exists, regardless of contentType */}
             {gift.hangmanWord && (
