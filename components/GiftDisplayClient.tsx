@@ -6,6 +6,9 @@ import UnwrapAnimation from './UnwrapAnimation'
 import LinkEmbed from './LinkEmbed'
 import AudioPlayer from './AudioPlayer'
 import HangmanGame from './HangmanGame'
+import WordleGame from './WordleGame'
+import CrosswordGame from './CrosswordGame'
+import RiddleGame from './RiddleGame'
 import { Gift } from '@/lib/types'
 
 interface GiftDisplayClientProps {
@@ -24,16 +27,19 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
   // Check if gift expired (24h)
   const isExpired = gift.expiresAt && new Date(gift.expiresAt).getTime() < Date.now()
 
-  // Handle 24h countdown timer - update every minute
+  // Handle 24h countdown timer - update every minute, start counting from when opened
   useEffect(() => {
-    if (gift.expirationType === '24h' && gift.expiresAt && !isExpired) {
+    if (gift.expirationType === '24h' && gift.expiresAt && !isExpired && opened) {
+      const openedTime = localOpenedAt ? new Date(localOpenedAt).getTime() : Date.now()
+      const expiresAt = new Date(gift.expiresAt!).getTime()
+      
       const updateHoursTimer = () => {
         const now = Date.now()
-        const expiresAt = new Date(gift.expiresAt!).getTime()
-        const remaining = Math.max(0, Math.floor((expiresAt - now) / 1000))
-        setHoursTimeLeft(remaining)
+        // Calculate remaining time: time left until expiration minus elapsed time since opening
+        const timeUntilExpiration = Math.floor((expiresAt - now) / 1000)
+        setHoursTimeLeft(Math.max(0, timeUntilExpiration))
         
-        if (remaining <= 0) {
+        if (timeUntilExpiration <= 0) {
           if (hoursTimerRef.current) {
             clearInterval(hoursTimerRef.current)
             hoursTimerRef.current = null
@@ -42,7 +48,7 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
       }
       
       updateHoursTimer()
-      // Update every minute (60000ms) instead of every second
+      // Update every minute (60000ms)
       hoursTimerRef.current = setInterval(updateHoursTimer, 60000)
       
       return () => {
@@ -51,7 +57,7 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
         }
       }
     }
-  }, [gift.expirationType, gift.expiresAt, isExpired])
+  }, [gift.expirationType, gift.expiresAt, isExpired, opened, localOpenedAt])
 
   // Handle bomb countdown - check on mount and when opened, update every second
   useEffect(() => {
@@ -138,14 +144,12 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
     )
   }
 
-  // Calculate timer display text - only show after gift is opened
+  // Calculate timer display text - only show for 24h gifts after opening
   const getTimerText = () => {
-    if (!opened) return null
+    // Don't show timer for 1m gifts (removed per request)
+    // Only show for 24h gifts after opening
+    if (!opened || gift.expirationType !== '24h') return null
     
-    if (gift.expirationType === '1m' && bombTimeLeft !== null && bombTimeLeft > 0 && !hasExploded) {
-      const minutes = Math.ceil(bombTimeLeft / 60)
-      return `This gift will vanish in ${minutes} minute${minutes !== 1 ? 's' : ''}`
-    }
     if (gift.expirationType === '24h' && hoursTimeLeft !== null && hoursTimeLeft > 0 && !isExpired) {
       const minutes = Math.ceil(hoursTimeLeft / 60)
       const hours = Math.floor(minutes / 60)
@@ -202,10 +206,42 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
               </div>
             )}
             
+            {/* Link - show above hangman */}
+            {gift.link && (
+              <div className="mt-4 sm:mt-6">
+                <LinkEmbed url={gift.link} />
+              </div>
+            )}
+            
             {/* Hangman */}
             {gift.contentType === 'hangman' && gift.hangmanWord && (
               <div className="flex flex-col items-center gap-3">
                 <HangmanGame word={gift.hangmanWord} />
+              </div>
+            )}
+            
+            {/* Wordle */}
+            {gift.contentType === 'wordle' && gift.wordleWord && (
+              <div className="flex flex-col items-center gap-3">
+                <WordleGame word={gift.wordleWord} hint={gift.wordleHint} openedAt={localOpenedAt || gift.openedAt} />
+              </div>
+            )}
+            
+            {/* Crossword */}
+            {gift.contentType === 'crossword' && gift.crosswordData && (
+              <div className="flex flex-col items-center gap-3">
+                <CrosswordGame words={gift.crosswordData.words} grid={gift.crosswordData.grid} openedAt={localOpenedAt || gift.openedAt} />
+              </div>
+            )}
+            
+            {/* Riddle */}
+            {gift.contentType === 'riddle' && gift.riddleQuestion && gift.riddleAnswer && (
+              <div className="flex flex-col items-center gap-3">
+                <RiddleGame 
+                  question={gift.riddleQuestion} 
+                  answer={gift.riddleAnswer}
+                  maxGuesses={gift.riddleMaxGuesses || 3}
+                />
               </div>
             )}
             
@@ -214,11 +250,6 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
               <p className="text-base sm:text-lg md:text-xl leading-7 sm:leading-8 whitespace-pre-wrap text-neutral-800 px-2 sm:px-0">
                 {gift.text || gift.content}
               </p>
-            )}
-            {gift.link && (
-              <div className="mt-4 sm:mt-6">
-                <LinkEmbed url={gift.link} />
-              </div>
             )}
             <div className="flex justify-center gap-3 mt-6 sm:mt-8">
               <Link

@@ -41,6 +41,8 @@ function getEmbedUrl(url: string, endpoint: string): string {
       params.append('url', url)
     }
     params.append('format', 'json')
+    params.append('maxwidth', '800')
+    params.append('maxheight', '600')
   } else if (endpoint.includes('instagram.com')) {
     params.append('url', url)
     params.append('omitscript', 'true')
@@ -118,6 +120,24 @@ export async function GET(req: NextRequest) {
       // For Twitter/X, wrap in a container
       if (endpoint.includes('twitter.com') || endpoint.includes('x.com')) {
         html = `<div class="twitter-embed" style="max-width: 100%; margin: 0 auto;">${html}</div>`
+      }
+      
+      // For YouTube, make iframes responsive and larger
+      if (endpoint.includes('youtube.com')) {
+        // Extract iframe src
+        const iframeMatch = html.match(/<iframe[^>]+src="([^"]+)"[^>]*>/)
+        if (iframeMatch) {
+          const iframeSrc = iframeMatch[1]
+          // Create responsive YouTube embed
+          html = `<div style="position: relative; width: 100%; padding-bottom: 56.25%; height: 0; overflow: hidden; max-width: 800px; margin: 0 auto; border-radius: 12px;">
+            <iframe 
+              src="${iframeSrc}" 
+              style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none;" 
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+              allowfullscreen>
+            </iframe>
+          </div>`
+        }
       }
 
       return NextResponse.json({ html })

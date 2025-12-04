@@ -6,6 +6,7 @@ import Logo from '@/components/Logo'
 import CustomAlert, { AlertType } from '@/components/CustomAlert'
 import AudioPlayer from '@/components/AudioPlayer'
 import { ExpirationType } from '@/lib/types'
+import { normalizeUrl } from '@/lib/utils'
 
 export default function CreatePage() {
   const [text, setText] = useState('I love you.')
@@ -31,6 +32,20 @@ export default function CreatePage() {
   const [alert, setAlert] = useState<{ message: string; type: AlertType } | null>(null)
   const [showHangmanModal, setShowHangmanModal] = useState(false)
   const [hangmanWord, setHangmanWord] = useState('')
+  const [showWordleModal, setShowWordleModal] = useState(false)
+  const [wordleWord, setWordleWord] = useState('')
+  const [wordleHint, setWordleHint] = useState('')
+  const [showCrosswordModal, setShowCrosswordModal] = useState(false)
+  const [crosswordWords, setCrosswordWords] = useState<Array<{ word: string; clue: string; row: number; col: number; direction: 'across' | 'down' }>>([])
+  const [showRiddleModal, setShowRiddleModal] = useState(false)
+  const [riddleQuestion, setRiddleQuestion] = useState('')
+  const [riddleAnswer, setRiddleAnswer] = useState('')
+  const [riddleMaxGuesses, setRiddleMaxGuesses] = useState(3)
+  const [newCrosswordWord, setNewCrosswordWord] = useState('')
+  const [newCrosswordClue, setNewCrosswordClue] = useState('')
+  const [newCrosswordDirection, setNewCrosswordDirection] = useState<'across' | 'down'>('across')
+  const [newCrosswordRow, setNewCrosswordRow] = useState(0)
+  const [newCrosswordCol, setNewCrosswordCol] = useState(0)
 
   const preview = useMemo(() => (
     <div className="scale-75 sm:scale-110">
@@ -42,17 +57,26 @@ export default function CreatePage() {
     e.preventDefault()
     setCreating(true)
     try {
-      // Determine content and type: prioritize hangman, then image, then audio, then text
+      // Determine content and type: prioritize puzzles, then image, then audio, then text
       // Allow multiple content types to coexist (image + audio, image + text, audio + text)
       let content: string
-      let contentType: 'image' | 'audio' | 'text' | 'hangman'
+      let contentType: 'image' | 'audio' | 'text' | 'hangman' | 'wordle' | 'crossword' | 'riddle'
       let textContent: string | undefined
       let audioContent: string | undefined
       
-      // Priority: hangman > image > audio > text
+      // Priority: puzzles > image > audio > text
       if (hangmanWord.trim()) {
         content = hangmanWord.trim()
         contentType = 'hangman'
+      } else if (wordleWord.trim()) {
+        content = wordleWord.trim().slice(0, 5).toUpperCase()
+        contentType = 'wordle'
+      } else if (crosswordWords.length > 0) {
+        content = JSON.stringify(crosswordWords)
+        contentType = 'crossword'
+      } else if (riddleQuestion.trim() && riddleAnswer.trim()) {
+        content = riddleQuestion.trim()
+        contentType = 'riddle'
       } else if (imageB64) {
         content = imageB64
         contentType = 'image'
@@ -67,7 +91,7 @@ export default function CreatePage() {
         content = text.trim()
         contentType = 'text'
       } else {
-        setAlert({ message: 'Please enter a message, upload an image, record audio, or create a hangman puzzle', type: 'warning' })
+        setAlert({ message: 'Please enter a message, upload an image, record audio, or create a puzzle', type: 'warning' })
         setCreating(false)
         return
       }
@@ -77,6 +101,49 @@ export default function CreatePage() {
         textContent = text.trim()
       }
 
+      // Normalize link URL - add https:// if needed
+      let normalizedLink: string | undefined = undefined
+      if (link.trim()) {
+        const normalized = normalizeUrl(link.trim())
+        if (normalized) {
+          normalizedLink = normalized
+        } else {
+          setAlert({ message: 'Please enter a valid website URL (e.g., example.com or https://example.com)', type: 'warning' })
+          setCreating(false)
+          return
+        }
+      }
+
+      // Generate crossword grid if needed
+      let crosswordData: { words: typeof crosswordWords; grid: string[][] } | undefined = undefined
+      if (contentType === 'crossword' && crosswordWords.length > 0) {
+        // Simple grid generation - find max dimensions
+        let maxRow = 0
+        let maxCol = 0
+        crosswordWords.forEach(w => {
+          if (w.direction === 'across') {
+            maxRow = Math.max(maxRow, w.row)
+            maxCol = Math.max(maxCol, w.col + w.word.length)
+          } else {
+            maxRow = Math.max(maxRow, w.row + w.word.length)
+            maxCol = Math.max(maxCol, w.col)
+          }
+        })
+        
+        const grid: string[][] = Array(maxRow + 1).fill(null).map(() => Array(maxCol + 1).fill(' '))
+        crosswordWords.forEach(w => {
+          w.word.split('').forEach((letter, idx) => {
+            const row = w.direction === 'across' ? w.row : w.row + idx
+            const col = w.direction === 'across' ? w.col + idx : w.col
+            if (row < grid.length && col < grid[0].length) {
+              grid[row][col] = letter.toUpperCase()
+            }
+          })
+        })
+        
+        crosswordData = { words: crosswordWords, grid }
+      }
+
       const requestBody = {
         content,
         contentType,
@@ -84,9 +151,15 @@ export default function CreatePage() {
         audioContent,
         wrapperColor,
         ribbonColor,
-        link: link.trim() || undefined,
+        link: normalizedLink,
         expirationType,
         hangmanWord: contentType === 'hangman' ? hangmanWord.trim() : undefined,
+        wordleWord: contentType === 'wordle' ? wordleWord.trim().slice(0, 5).toUpperCase() : undefined,
+        wordleHint: contentType === 'wordle' ? (wordleHint.trim() || undefined) : undefined,
+        crosswordData: contentType === 'crossword' ? crosswordData : undefined,
+        riddleQuestion: contentType === 'riddle' ? riddleQuestion.trim() : undefined,
+        riddleAnswer: contentType === 'riddle' ? riddleAnswer.trim() : undefined,
+        riddleMaxGuesses: contentType === 'riddle' ? riddleMaxGuesses : undefined,
       }
       
       console.log('Sending request:', { 
@@ -567,36 +640,6 @@ export default function CreatePage() {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm sm:text-base text-neutral-700 font-semibold block">Add a hangman puzzle</label>
-            {hangmanWord ? (
-              <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300">
-                <p className="text-sm text-neutral-700 mb-2">Word/Phrase: <span className="font-semibold">{hangmanWord}</span></p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHangmanWord('')
-                    setShowHangmanModal(false)
-                  }}
-                  className="text-xs text-red-600 hover:text-red-700 underline"
-                >
-                  Click to remove
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowHangmanModal(true)}
-                className="w-full glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[80px] flex flex-col items-center justify-center cursor-pointer"
-              >
-                <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                </svg>
-                <span className="text-xs text-neutral-600 block">Click to create a hangman puzzle</span>
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-2">
             <label className="text-sm sm:text-base text-neutral-700 font-semibold">Link</label>
             <input
               type="url"
@@ -608,8 +651,114 @@ export default function CreatePage() {
             <p className="text-xs text-neutral-500">Add a link to embed (social media, news, etc.)</p>
           </div>
 
+          <div className="space-y-2">
+            <label className="text-sm sm:text-base text-neutral-700 font-semibold block">Send a puzzle:</label>
+            
+            {/* Show selected puzzle */}
+            {(hangmanWord || wordleWord || crosswordWords.length > 0 || (riddleQuestion && riddleAnswer)) && (
+              <div className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 mb-3">
+                {hangmanWord && (
+                  <p className="text-sm text-neutral-700 mb-2">Hangman: <span className="font-semibold">{hangmanWord}</span></p>
+                )}
+                {wordleWord && (
+                  <p className="text-sm text-neutral-700 mb-2">Wordle: <span className="font-semibold">{wordleWord.slice(0, 5).toUpperCase()}</span></p>
+                )}
+                {crosswordWords.length > 0 && (
+                  <p className="text-sm text-neutral-700 mb-2">Crossword: <span className="font-semibold">{crosswordWords.length} words</span></p>
+                )}
+                {riddleQuestion && riddleAnswer && (
+                  <p className="text-sm text-neutral-700 mb-2">Riddle: <span className="font-semibold">{riddleQuestion.slice(0, 30)}...</span></p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHangmanWord('')
+                    setWordleWord('')
+                    setCrosswordWords([])
+                    setRiddleQuestion('')
+                    setRiddleAnswer('')
+                  }}
+                  className="text-xs text-red-600 hover:text-red-700 underline"
+                >
+                  Click to remove
+                </button>
+              </div>
+            )}
+
+            {/* 3 puzzle buttons (crossword disabled for now) */}
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setWordleWord('')
+                  setCrosswordWords([])
+                  setRiddleQuestion('')
+                  setRiddleAnswer('')
+                  setShowHangmanModal(true)
+                }}
+                className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[80px] flex flex-col items-center justify-center cursor-pointer"
+              >
+                <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                </svg>
+                <span className="text-xs text-neutral-600 block">Hangman</span>
+              </button>
+              
+              <button
+                type="button"
+                onClick={() => {
+                  setHangmanWord('')
+                  setCrosswordWords([])
+                  setRiddleQuestion('')
+                  setRiddleAnswer('')
+                  setShowWordleModal(true)
+                }}
+                className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[80px] flex flex-col items-center justify-center cursor-pointer"
+              >
+                <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span className="text-xs text-neutral-600 block">Wordle</span>
+              </button>
+              
+              {/* Crossword disabled for now */}
+              {/* <button
+                type="button"
+                onClick={() => {
+                  setHangmanWord('')
+                  setWordleWord('')
+                  setRiddleQuestion('')
+                  setRiddleAnswer('')
+                  setShowCrosswordModal(true)
+                }}
+                className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[80px] flex flex-col items-center justify-center cursor-pointer"
+              >
+                <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+                <span className="text-xs text-neutral-600 block">Crossword</span>
+              </button> */}
+              
+              <button
+                type="button"
+                onClick={() => {
+                  setHangmanWord('')
+                  setWordleWord('')
+                  setCrosswordWords([])
+                  setShowRiddleModal(true)
+                }}
+                className="glass rounded-xl p-4 border-2 border-solid border-neutral-300 hover:border-[var(--present-orange)] transition-colors text-center relative min-h-[80px] flex flex-col items-center justify-center cursor-pointer"
+              >
+                <svg className="w-8 h-8 mb-2 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span className="text-xs text-neutral-600 block">Question/Riddle</span>
+              </button>
+            </div>
+          </div>
+
           {showCamera && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" style={{ backdropFilter: 'blur(2px)' }}>
               <div className="glass rounded-2xl p-6 max-w-lg w-full">
                 <div className="relative">
                   <video
@@ -641,7 +790,7 @@ export default function CreatePage() {
           )}
 
           {showHangmanModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" style={{ backdropFilter: 'blur(2px)' }}>
               <div className="bg-white rounded-2xl p-6 max-w-lg w-full shadow-xl">
                 <h3 className="text-xl font-bold text-neutral-800 mb-4">Create Hangman Puzzle</h3>
                 <div className="space-y-4">
@@ -683,6 +832,315 @@ export default function CreatePage() {
                       }}
                       className="px-6 py-3 rounded-full bg-[var(--present-orange)] text-white font-semibold hover:opacity-90 transition-all touch-manipulation"
                     >
+                      Add
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showWordleModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" style={{ backdropFilter: 'blur(2px)' }}>
+              <div className="bg-white rounded-2xl p-6 max-w-lg w-full shadow-xl">
+                <h3 className="text-xl font-bold text-neutral-800 mb-4">Create Wordle Puzzle</h3>
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-sm text-neutral-700 font-semibold block mb-2">
+                      5-Letter Word to Guess
+                    </label>
+                    <input
+                      type="text"
+                      value={wordleWord}
+                      onChange={(e) => setWordleWord(e.target.value.toUpperCase().slice(0, 5))}
+                      placeholder="Enter 5-letter word..."
+                      className="w-full rounded-xl p-3 text-base text-neutral-800 bg-neutral-50 border-2 border-neutral-300 focus:outline-none focus:border-[var(--present-orange)] uppercase"
+                      autoFocus
+                      maxLength={5}
+                    />
+                    <p className="text-xs text-neutral-500 mt-2">
+                      Enter a 5-letter word. Only letters will be used.
+                    </p>
+                  </div>
+                  <div>
+                    <label className="text-sm text-neutral-700 font-semibold block mb-2">
+                      Hint (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={wordleHint}
+                      onChange={(e) => setWordleHint(e.target.value)}
+                      placeholder="Enter a hint to help the player..."
+                      className="w-full rounded-xl p-3 text-base text-neutral-800 bg-neutral-50 border-2 border-neutral-300 focus:outline-none focus:border-[var(--present-orange)]"
+                    />
+                  </div>
+                  <div className="flex gap-3 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowWordleModal(false)
+                        setWordleWord('')
+                        setWordleHint('')
+                      }}
+                      className="px-6 py-3 rounded-full bg-neutral-200 text-neutral-800 font-semibold hover:bg-neutral-300 transition-all touch-manipulation"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (wordleWord.trim().length === 5) {
+                          setShowWordleModal(false)
+                        } else {
+                          setAlert({ message: 'Please enter a 5-letter word', type: 'warning' })
+                        }
+                      }}
+                      className="px-6 py-3 rounded-full bg-[var(--present-orange)] text-white font-semibold hover:opacity-90 transition-all touch-manipulation"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showCrosswordModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" style={{ backdropFilter: 'blur(2px)' }}>
+              <div className="bg-white rounded-2xl p-6 max-w-2xl w-full shadow-xl max-h-[90vh] overflow-y-auto">
+                <h3 className="text-xl font-bold text-neutral-800 mb-4">Create Crossword Puzzle</h3>
+                <div className="space-y-4">
+                  <p className="text-sm text-neutral-600">
+                    Add words with their clues. Words will be placed on a grid.
+                  </p>
+                  <div className="space-y-3">
+                    {crosswordWords.map((word, idx) => (
+                      <div key={idx} className="p-3 bg-neutral-50 rounded-lg">
+                        <div className="flex justify-between items-start mb-2">
+                          <span className="font-semibold text-neutral-800">{word.word.toUpperCase()}</span>
+                          <button
+                            type="button"
+                            onClick={() => setCrosswordWords(crosswordWords.filter((_, i) => i !== idx))}
+                            className="text-xs text-red-600 hover:text-red-700 underline"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                        <p className="text-sm text-neutral-600">{word.clue}</p>
+                        <p className="text-xs text-neutral-500">
+                          {word.direction === 'across' ? 'Across' : 'Down'} - Row: {word.row}, Col: {word.col}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="border-t pt-4">
+                    <h4 className="font-semibold text-neutral-800 mb-3">Add New Word</h4>
+                    <div className="space-y-3">
+                      <input
+                        type="text"
+                        value={newCrosswordWord}
+                        onChange={(e) => setNewCrosswordWord(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
+                        placeholder="Word (letters only)"
+                        className="w-full rounded-xl p-3 text-base text-neutral-800 bg-neutral-50 border-2 border-neutral-300 focus:outline-none focus:border-[var(--present-orange)] uppercase"
+                        maxLength={20}
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter' && newCrosswordWord.trim() && newCrosswordClue.trim()) {
+                            setCrosswordWords([
+                              ...crosswordWords,
+                              {
+                                word: newCrosswordWord.trim(),
+                                clue: newCrosswordClue.trim(),
+                                direction: newCrosswordDirection,
+                                row: newCrosswordRow,
+                                col: newCrosswordCol,
+                              }
+                            ])
+                            setNewCrosswordWord('')
+                            setNewCrosswordClue('')
+                            setNewCrosswordRow(0)
+                            setNewCrosswordCol(0)
+                          }
+                        }}
+                      />
+                      <input
+                        type="text"
+                        value={newCrosswordClue}
+                        onChange={(e) => setNewCrosswordClue(e.target.value)}
+                        placeholder="Clue"
+                        className="w-full rounded-xl p-3 text-base text-neutral-800 bg-neutral-50 border-2 border-neutral-300 focus:outline-none focus:border-[var(--present-orange)]"
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter' && newCrosswordWord.trim() && newCrosswordClue.trim()) {
+                            setCrosswordWords([
+                              ...crosswordWords,
+                              {
+                                word: newCrosswordWord.trim(),
+                                clue: newCrosswordClue.trim(),
+                                direction: newCrosswordDirection,
+                                row: newCrosswordRow,
+                                col: newCrosswordCol,
+                              }
+                            ])
+                            setNewCrosswordWord('')
+                            setNewCrosswordClue('')
+                            setNewCrosswordRow(0)
+                            setNewCrosswordCol(0)
+                          }
+                        }}
+                      />
+                      <div className="grid grid-cols-3 gap-2">
+                        <select
+                          value={newCrosswordDirection}
+                          onChange={(e) => setNewCrosswordDirection(e.target.value as 'across' | 'down')}
+                          className="rounded-xl p-3 text-base text-neutral-800 bg-neutral-50 border-2 border-neutral-300 focus:outline-none focus:border-[var(--present-orange)]"
+                        >
+                          <option value="across">Across</option>
+                          <option value="down">Down</option>
+                        </select>
+                        <input
+                          type="number"
+                          value={newCrosswordRow}
+                          onChange={(e) => setNewCrosswordRow(parseInt(e.target.value) || 0)}
+                          placeholder="Row"
+                          min={0}
+                          className="rounded-xl p-3 text-base text-neutral-800 bg-neutral-50 border-2 border-neutral-300 focus:outline-none focus:border-[var(--present-orange)]"
+                        />
+                        <input
+                          type="number"
+                          value={newCrosswordCol}
+                          onChange={(e) => setNewCrosswordCol(parseInt(e.target.value) || 0)}
+                          placeholder="Col"
+                          min={0}
+                          className="rounded-xl p-3 text-base text-neutral-800 bg-neutral-50 border-2 border-neutral-300 focus:outline-none focus:border-[var(--present-orange)]"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (newCrosswordWord.trim() && newCrosswordClue.trim()) {
+                            setCrosswordWords([
+                              ...crosswordWords,
+                              {
+                                word: newCrosswordWord.trim(),
+                                clue: newCrosswordClue.trim(),
+                                direction: newCrosswordDirection,
+                                row: newCrosswordRow,
+                                col: newCrosswordCol,
+                              }
+                            ])
+                            setNewCrosswordWord('')
+                            setNewCrosswordClue('')
+                            setNewCrosswordRow(0)
+                            setNewCrosswordCol(0)
+                          }
+                        }}
+                        className="w-full px-4 py-2 bg-[var(--present-orange)] text-white rounded-lg hover:opacity-90 transition-opacity font-semibold"
+                      >
+                        Add Word
+                      </button>
+                      <p className="text-xs text-neutral-500">
+                        Enter word and clue, then click "Add Word" or press Enter. Row and Col are 0-indexed positions.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-3 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCrosswordModal(false)
+                        setCrosswordWords([])
+                      }}
+                      className="px-6 py-3 rounded-full bg-neutral-200 text-neutral-800 font-semibold hover:bg-neutral-300 transition-all touch-manipulation"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (crosswordWords.length > 0) {
+                          setShowCrosswordModal(false)
+                        } else {
+                          setAlert({ message: 'Please add at least one word', type: 'warning' })
+                        }
+                      }}
+                      className="px-6 py-3 rounded-full bg-[var(--present-orange)] text-white font-semibold hover:opacity-90 transition-all touch-manipulation"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showRiddleModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" style={{ backdropFilter: 'blur(2px)' }}>
+              <div className="bg-white rounded-2xl p-6 max-w-lg w-full shadow-xl">
+                <h3 className="text-xl font-bold text-neutral-800 mb-4">Create Question/Riddle</h3>
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-sm text-neutral-700 font-semibold block mb-2">
+                      Question or Riddle
+                    </label>
+                    <textarea
+                      value={riddleQuestion}
+                      onChange={(e) => setRiddleQuestion(e.target.value)}
+                      placeholder="Enter your question or riddle..."
+                      className="w-full rounded-xl p-3 text-base text-neutral-800 bg-neutral-50 border-2 border-neutral-300 focus:outline-none focus:border-[var(--present-orange)] min-h-[100px]"
+                      autoFocus
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm text-neutral-700 font-semibold block mb-2">
+                      Correct Answer
+                    </label>
+                    <input
+                      type="text"
+                      value={riddleAnswer}
+                      onChange={(e) => setRiddleAnswer(e.target.value)}
+                      placeholder="Enter the correct answer..."
+                      className="w-full rounded-xl p-3 text-base text-neutral-800 bg-neutral-50 border-2 border-neutral-300 focus:outline-none focus:border-[var(--present-orange)]"
+                    />
+                    <p className="text-xs text-neutral-500 mt-2">
+                      Answer matching is case-insensitive.
+                    </p>
+                  </div>
+                  <div>
+                    <label className="text-sm text-neutral-700 font-semibold block mb-2">
+                      Maximum Guesses
+                    </label>
+                    <input
+                      type="number"
+                      value={riddleMaxGuesses}
+                      onChange={(e) => setRiddleMaxGuesses(Math.max(1, parseInt(e.target.value) || 3))}
+                      min={1}
+                      max={10}
+                      className="w-full rounded-xl p-3 text-base text-neutral-800 bg-neutral-50 border-2 border-neutral-300 focus:outline-none focus:border-[var(--present-orange)]"
+                    />
+                  </div>
+                  <div className="flex gap-3 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowRiddleModal(false)
+                        setRiddleQuestion('')
+                        setRiddleAnswer('')
+                        setRiddleMaxGuesses(3)
+                      }}
+                      className="px-6 py-3 rounded-full bg-neutral-200 text-neutral-800 font-semibold hover:bg-neutral-300 transition-all touch-manipulation"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (riddleQuestion.trim() && riddleAnswer.trim()) {
+                          setShowRiddleModal(false)
+                        } else {
+                          setAlert({ message: 'Please enter both a question and an answer', type: 'warning' })
+                        }
+                      }}
+                      className="px-6 py-3 rounded-full bg-[var(--present-orange)] text-white font-semibold hover:opacity-90 transition-all transition-all touch-manipulation"
+                    >
                       Create
                     </button>
                   </div>
@@ -704,9 +1162,24 @@ export default function CreatePage() {
           </div>
           */}
 
-          <button disabled={creating} className="rounded-full px-6 sm:px-8 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-orange)] text-white hover:opacity-90 transition-all disabled:opacity-50 shadow-aero hover:scale-105 active:scale-95 w-full touch-manipulation">
-            {linkCopied ? 'Gift link copied, share it with a friend' : 'Create gift'}
-          </button>
+          <div className="flex gap-4 items-center">
+            <button disabled={creating} className="flex-1 rounded-full px-6 sm:px-8 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-orange)] text-white hover:opacity-90 transition-all disabled:opacity-50 shadow-aero hover:scale-105 active:scale-95 touch-manipulation">
+              {linkCopied ? 'Gift link copied, share it with a friend' : 'Create gift'}
+            </button>
+            {giftUrl && (
+              <button
+                type="button"
+                onClick={() => window.open(giftUrl, '_blank', 'noopener,noreferrer')}
+                className="rounded-full px-4 sm:px-6 py-3 sm:py-4 font-semibold text-sm sm:text-base bg-neutral-200 text-neutral-800 hover:bg-neutral-300 transition-all touch-manipulation flex items-center gap-2 whitespace-nowrap"
+                title="Open gift in new tab"
+              >
+                <span>open it myself</span>
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                </svg>
+              </button>
+            )}
+          </div>
           
           {giftUrl && !showCopyBox && (
             <button

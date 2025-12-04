@@ -31,13 +31,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Image content cannot be empty' }, { status: 400 })
     }
 
-    if (!body.contentType || !['image', 'text', 'audio', 'hangman'].includes(body.contentType)) {
-      return NextResponse.json({ error: 'ContentType must be either "image", "text", "audio", or "hangman"' }, { status: 400 })
+    if (!body.contentType || !['image', 'text', 'audio', 'hangman', 'wordle', 'crossword', 'riddle'].includes(body.contentType)) {
+      return NextResponse.json({ error: 'ContentType must be one of: "image", "text", "audio", "hangman", "wordle", "crossword", "riddle"' }, { status: 400 })
     }
     
     // For hangman content, ensure hangmanWord is provided
     if (body.contentType === 'hangman' && (!body.hangmanWord || body.hangmanWord.trim() === '')) {
       return NextResponse.json({ error: 'Hangman word/phrase is required for hangman content type' }, { status: 400 })
+    }
+
+    // For wordle content, ensure wordleWord is provided
+    if (body.contentType === 'wordle' && (!body.wordleWord || body.wordleWord.trim().length !== 5)) {
+      return NextResponse.json({ error: 'Wordle word must be exactly 5 letters' }, { status: 400 })
+    }
+
+    // For crossword content, ensure crosswordData is provided
+    if (body.contentType === 'crossword' && (!body.crosswordData || !body.crosswordData.words || body.crosswordData.words.length === 0)) {
+      return NextResponse.json({ error: 'Crossword data with at least one word is required' }, { status: 400 })
+    }
+
+    // For riddle content, ensure question and answer are provided
+    if (body.contentType === 'riddle' && (!body.riddleQuestion || !body.riddleAnswer)) {
+      return NextResponse.json({ error: 'Riddle question and answer are required' }, { status: 400 })
     }
 
     // For audio content, ensure it's not empty
@@ -72,6 +87,12 @@ export async function POST(req: NextRequest) {
       opened: false,
       thanks: 0,
       hangmanWord: body.hangmanWord,
+      wordleWord: body.wordleWord,
+      wordleHint: body.wordleHint,
+      crosswordData: body.crosswordData,
+      riddleQuestion: body.riddleQuestion,
+      riddleAnswer: body.riddleAnswer,
+      riddleMaxGuesses: body.riddleMaxGuesses,
     }
 
     // Set TTL for 24h expiration (KV will auto-delete after TTL)

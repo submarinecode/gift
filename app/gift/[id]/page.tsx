@@ -1,6 +1,7 @@
 import { Gift } from '@/lib/types'
 import { kvGet } from '@/lib/kv'
 import GiftDisplayClient from '@/components/GiftDisplayClient'
+import Logo from '@/components/Logo'
 import type { Metadata } from 'next'
 
 async function getGift(id: string): Promise<Gift | null> {
@@ -54,7 +55,10 @@ export default async function GiftPage({ params }: { params: Promise<{ id: strin
 
   if (!gift) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
+      <div className="flex min-h-screen items-center justify-center p-4 sm:p-6 relative">
+        <div className="absolute top-4 left-4 sm:top-6 sm:left-6">
+          <Logo />
+        </div>
         <div className="glass rounded-2xl p-4 sm:p-6 text-neutral-800 text-center">Gift not found.</div>
       </div>
     )
@@ -63,7 +67,10 @@ export default async function GiftPage({ params }: { params: Promise<{ id: strin
   // Check 24h expiration
   if (gift.expiresAt && new Date(gift.expiresAt).getTime() < Date.now()) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-6">
+      <div className="flex min-h-screen items-center justify-center p-6 relative">
+        <div className="absolute top-4 left-4 sm:top-6 sm:left-6">
+          <Logo />
+        </div>
         <div className="glass rounded-2xl p-6 text-neutral-800 text-center">This gift has expired.</div>
       </div>
     )

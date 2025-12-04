@@ -1,4 +1,4 @@
-export type GiftContentType = 'image' | 'text' | 'audio' | 'hangman'
+export type GiftContentType = 'image' | 'text' | 'audio' | 'hangman' | 'wordle' | 'crossword' | 'riddle'
 export type ExpirationType = 'permanent' | '24h' | '1m'
 
 export interface Gift {
@@ -17,6 +17,15 @@ export interface Gift {
   opened: boolean
   thanks?: number
   hangmanWord?: string // Word/phrase for hangman puzzle
+  wordleWord?: string // 5-letter word for wordle puzzle
+  wordleHint?: string // Optional hint for wordle puzzle
+  crosswordData?: {
+    words: Array<{ word: string; clue: string; row: number; col: number; direction: 'across' | 'down' }>
+    grid: string[][] // 2D grid representation
+  }
+  riddleQuestion?: string // Question/riddle text
+  riddleAnswer?: string // Correct answer
+  riddleMaxGuesses?: number // Maximum number of guesses allowed
 }
 
 export interface CreateGiftRequest {
@@ -29,5 +38,14 @@ export interface CreateGiftRequest {
   link?: string // Optional link to embed
   expirationType?: ExpirationType
   hangmanWord?: string // Word/phrase for hangman puzzle
+  wordleWord?: string // 5-letter word for wordle puzzle
+  wordleHint?: string // Optional hint for wordle puzzle
+  crosswordData?: {
+    words: Array<{ word: string; clue: string; row: number; col: number; direction: 'across' | 'down' }>
+    grid: string[][] // 2D grid representation
+  }
+  riddleQuestion?: string // Question/riddle text
+  riddleAnswer?: string // Correct answer
+  riddleMaxGuesses?: number // Maximum number of guesses allowed
 }
 
