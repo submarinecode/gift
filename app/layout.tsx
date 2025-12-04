@@ -42,7 +42,6 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <div className="fixed inset-0 bokeh pointer-events-none" />
         <main className="relative min-h-screen">
           {children}
         </main>

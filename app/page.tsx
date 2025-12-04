@@ -21,7 +21,7 @@ export default function HomePage() {
   return (
     <div className="flex min-h-screen items-center justify-center p-4 sm:p-6 relative">
       <FallingGifts />
-      <div className="glass max-w-xl w-full rounded-3xl p-6 sm:p-8 relative z-10">
+      <div className="bg-white/10 shadow-aero border border-white/15 max-w-xl w-full rounded-3xl p-6 sm:p-8 relative z-10">
         <div className="flex items-center justify-center gap-4 mb-4">
           <GiftBox wrapperColor="#CC5500" ribbonColor="#FFD700" size={100} />
           <h1 className="text-4xl sm:text-5xl font-bold text-[var(--present-orange)]">gift</h1>
@@ -40,11 +40,12 @@ export default function HomePage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="santa@northpole.com"
-              className="flex-1 glass rounded-full px-4 py-2.5 sm:py-3 text-sm sm:text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50"
+              className="flex-1 bg-white/10 shadow-aero border border-white/15 rounded-full px-4 py-2.5 sm:py-3 text-sm sm:text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50"
             />
             <button
               type="submit"
-              className="rounded-full px-4 sm:px-6 py-2.5 sm:py-3 font-semibold text-sm sm:text-base bg-neutral-200 text-neutral-800 hover:bg-neutral-300 transition-all touch-manipulation min-h-[44px]"
+              disabled={!email.trim()}
+              className="rounded-full px-4 sm:px-6 py-2.5 sm:py-3 font-semibold text-sm sm:text-base bg-neutral-200 text-neutral-800 hover:bg-neutral-300 transition-all touch-manipulation min-h-[44px] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-neutral-200"
             >
               {emailSubmitted ? 'Subscribed!' : 'Subscribe'}
             </button>

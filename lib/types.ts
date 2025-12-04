@@ -26,6 +26,7 @@ export interface Gift {
   riddleQuestion?: string // Question/riddle text
   riddleAnswer?: string // Correct answer
   riddleMaxGuesses?: number // Maximum number of guesses allowed
+  passcode?: string // 4-digit PIN to lock the gift
 }
 
 export interface CreateGiftRequest {
@@ -47,5 +48,6 @@ export interface CreateGiftRequest {
   riddleQuestion?: string // Question/riddle text
   riddleAnswer?: string // Correct answer
   riddleMaxGuesses?: number // Maximum number of guesses allowed
+  passcode?: string // 4-digit PIN to lock the gift
 }
 

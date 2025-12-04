@@ -5,6 +5,7 @@ import GiftBox from '@/components/GiftBox'
 import Logo from '@/components/Logo'
 import CustomAlert, { AlertType } from '@/components/CustomAlert'
 import AudioPlayer from '@/components/AudioPlayer'
+import LinkEmbed from '@/components/LinkEmbed'
 import { ExpirationType } from '@/lib/types'
 import { normalizeUrl } from '@/lib/utils'
 
@@ -80,6 +81,7 @@ export default function CreatePage() {
   const [newCrosswordDirection, setNewCrosswordDirection] = useState<'across' | 'down'>('across')
   const [newCrosswordRow, setNewCrosswordRow] = useState(0)
   const [newCrosswordCol, setNewCrosswordCol] = useState(0)
+  const [passcode, setPasscode] = useState<string>('')
 
   const preview = useMemo(() => (
     <div className="scale-75 sm:scale-110">
@@ -201,6 +203,7 @@ export default function CreatePage() {
         riddleQuestion: riddleQuestion.trim() && riddleAnswer.trim() ? riddleQuestion.trim() : undefined,
         riddleAnswer: riddleQuestion.trim() && riddleAnswer.trim() ? riddleAnswer.trim() : undefined,
         riddleMaxGuesses: riddleQuestion.trim() && riddleAnswer.trim() ? riddleMaxGuesses : undefined,
+        passcode: passcode.trim() && passcode.length === 4 ? passcode : undefined,
       }
       
       console.log('Sending request:', { 
@@ -268,6 +271,7 @@ export default function CreatePage() {
         expirationType
       )
       setContentSnapshot(snapshot)
+      setHasContentChanged(false) // Reset change flag when new gift is created
       
       // Copy link to clipboard and show share on mobile
       try {
@@ -512,8 +516,13 @@ export default function CreatePage() {
   }, [cameraStream])
 
   // Detect content changes and reset linkCopied
+  const [hasContentChanged, setHasContentChanged] = useState(false)
+  
   useEffect(() => {
-    if (!contentSnapshot) return // Don't check until first gift is created
+    if (!contentSnapshot) {
+      setHasContentChanged(false)
+      return // Don't check until first gift is created
+    }
     
     const currentSnapshot = createContentSnapshot(
       text,
@@ -531,7 +540,9 @@ export default function CreatePage() {
       expirationType
     )
     
-    if (currentSnapshot !== contentSnapshot) {
+    const changed = currentSnapshot !== contentSnapshot
+    setHasContentChanged(changed)
+    if (changed) {
       setLinkCopied(false)
     }
   }, [text, imageB64, audioB64, hangmanWord, wordleWord, wordleHint, crosswordWords, riddleQuestion, riddleAnswer, link, wrapperColor, ribbonColor, expirationType, contentSnapshot])
@@ -742,6 +753,32 @@ export default function CreatePage() {
               className="glass w-full rounded-xl p-3 sm:p-4 text-sm sm:text-base text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50"
             />
             <p className="text-xs text-neutral-500">Add a link to embed (social media, news, etc.)</p>
+            {link.trim() && (() => {
+              const normalizedLink = normalizeUrl(link.trim()) || link.trim()
+              const urlObj = new URL(normalizedLink)
+              const hostname = urlObj.hostname.toLowerCase()
+              const shouldEmbed = hostname.includes('youtube.com') || 
+                                 hostname.includes('youtu.be') ||
+                                 hostname.includes('instagram.com') ||
+                                 hostname.includes('x.com') ||
+                                 hostname.includes('twitter.com') ||
+                                 hostname.includes('facebook.com')
+              
+              if (shouldEmbed) {
+                return (
+                  <div className="mt-4 glass rounded-xl p-4 border-2 border-solid border-neutral-300">
+                    <p className="text-xs text-neutral-600 mb-2 font-semibold">Preview:</p>
+                    <LinkEmbed url={normalizedLink} />
+                  </div>
+                )
+              } else {
+                return (
+                  <div className="mt-2 text-xs text-neutral-500">
+                    Link will be displayed as: <a href={normalizedLink} target="_blank" rel="noopener noreferrer" className="text-[var(--present-orange)] hover:underline break-all">{normalizedLink}</a>
+                  </div>
+                )
+              }
+            })()}
           </div>
 
           <div className="space-y-2">
@@ -1268,8 +1305,61 @@ export default function CreatePage() {
             </div>
           )}
 
-          <ColorPicker label="Wrapping color" value={wrapperColor} onChange={setWrapperColor} />
-          <ColorPicker label="Ribbon color" value={ribbonColor} onChange={setRibbonColor} />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <ColorPicker label="Wrapping color" value={wrapperColor} onChange={setWrapperColor} />
+            <ColorPicker label="Ribbon color" value={ribbonColor} onChange={setRibbonColor} />
+          </div>
+
+          {/* Passcode section - full row on all screen sizes */}
+          <div className="space-y-2">
+            <label className="text-sm sm:text-base text-neutral-700 font-semibold">Passcode Lock (Optional)</label>
+            <div className="flex gap-2 justify-start">
+              {[0, 1, 2, 3].map((index) => (
+                <input
+                  key={index}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={passcode[index] || ''}
+                  onChange={(e) => {
+                    const value = e.target.value.replace(/\D/g, '')
+                    if (value.length <= 1) {
+                      const newPasscode = passcode.split('')
+                      newPasscode[index] = value
+                      setPasscode(newPasscode.join('').slice(0, 4))
+                      // Auto-focus next input
+                      if (value && index < 3) {
+                        const nextInput = document.querySelector(`input[data-passcode-index="${index + 1}"]`) as HTMLInputElement
+                        nextInput?.focus()
+                      }
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Backspace' && !passcode[index] && index > 0) {
+                      const prevInput = document.querySelector(`input[data-passcode-index="${index - 1}"]`) as HTMLInputElement
+                      prevInput?.focus()
+                    }
+                  }}
+                  data-passcode-index={index}
+                  className="w-16 h-16 sm:w-20 sm:h-20 glass rounded-xl text-center text-2xl font-bold text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50 [&:focus::placeholder]:opacity-0"
+                  placeholder="•"
+                />
+              ))}
+            </div>
+            {passcode && (
+              <button
+                type="button"
+                onClick={() => setPasscode('')}
+                className="flex items-center gap-1.5 text-xs text-red-600 hover:text-red-700 transition-colors"
+              >
+                <span>Remove passcode</span>
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            )}
+            <p className="text-xs text-neutral-500">Lock your gift with a 4-digit PIN</p>
+          </div>
 
           {/* Expiration feature commented out
           <div className="flex items-center gap-3 text-sm">
@@ -1283,10 +1373,10 @@ export default function CreatePage() {
 
           <div className="flex flex-col gap-2">
             <div className="flex gap-4 items-center">
-              <button disabled={creating} className="flex-1 rounded-full px-6 sm:px-8 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-orange)] text-white hover:opacity-90 transition-all disabled:opacity-50 shadow-aero hover:scale-105 active:scale-95 touch-manipulation">
-                {linkCopied ? 'Gift link copied, share it with a friend!' : 'Create gift'}
+              <button disabled={creating || isRecording} className="flex-1 rounded-full px-6 sm:px-8 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-orange)] text-white hover:opacity-90 transition-all disabled:opacity-50 shadow-aero hover:scale-105 active:scale-95 touch-manipulation disabled:cursor-not-allowed">
+                {isRecording ? 'Stop recording to create a gift' : linkCopied ? 'Gift link copied, share it with a friend!' : 'Create gift'}
               </button>
-              {giftUrl && (
+              {giftUrl && !hasContentChanged && (
                 <button
                   type="button"
                   onClick={() => window.open(giftUrl, '_blank', 'noopener,noreferrer')}

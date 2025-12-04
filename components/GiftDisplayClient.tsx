@@ -21,6 +21,10 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
   const [bombTimeLeft, setBombTimeLeft] = useState<number | null>(null)
   const [hasExploded, setHasExploded] = useState(false)
   const [hoursTimeLeft, setHoursTimeLeft] = useState<number | null>(null)
+  const [passcode, setPasscode] = useState<string>('')
+  const [passcodeError, setPasscodeError] = useState<string | null>(null)
+  // Always start locked if there's a passcode (resets on refresh)
+  const [isUnlocked, setIsUnlocked] = useState(!gift.passcode)
   const bombTimerRef = useRef<NodeJS.Timeout | null>(null)
   const hoursTimerRef = useRef<NodeJS.Timeout | null>(null)
 
@@ -144,6 +148,80 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
     )
   }
 
+  // Show passcode unlock screen if gift is locked
+  if (gift.passcode && !isUnlocked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
+        <div className="glass rounded-2xl p-6 sm:p-8 text-center max-w-md w-full">
+          <div className="mb-6">
+            <svg className="w-16 h-16 mx-auto text-neutral-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <h2 className="text-2xl sm:text-3xl font-bold text-neutral-800 mb-2">This gift is locked</h2>
+            <p className="text-neutral-600 mb-6">Enter the 4-digit passcode to unlock</p>
+          </div>
+          
+          <div className="space-y-4">
+            <div className="flex gap-3 justify-center">
+              {[0, 1, 2, 3].map((index) => (
+                <input
+                  key={index}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={passcode[index] || ''}
+                  onChange={(e) => {
+                    const value = e.target.value.replace(/\D/g, '')
+                    if (value.length <= 1) {
+                      const newPasscode = passcode.split('')
+                      newPasscode[index] = value
+                      const updatedPasscode = newPasscode.join('').slice(0, 4)
+                      setPasscode(updatedPasscode)
+                      setPasscodeError(null)
+                      // Auto-focus next input
+                      if (value && index < 3) {
+                        const nextInput = document.querySelector(`input[data-unlock-index="${index + 1}"]`) as HTMLInputElement
+                        nextInput?.focus()
+                      }
+                      // Auto-submit when 4 digits entered
+                      if (updatedPasscode.length === 4) {
+                        setTimeout(() => {
+                          if (updatedPasscode === gift.passcode) {
+                            setIsUnlocked(true)
+                            setPasscodeError(null)
+                          } else {
+                            setPasscodeError('Incorrect passcode')
+                            setPasscode('')
+                            const firstInput = document.querySelector(`input[data-unlock-index="0"]`) as HTMLInputElement
+                            firstInput?.focus()
+                          }
+                        }, 100)
+                      }
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Backspace' && !passcode[index] && index > 0) {
+                      const prevInput = document.querySelector(`input[data-unlock-index="${index - 1}"]`) as HTMLInputElement
+                      prevInput?.focus()
+                    }
+                  }}
+                  data-unlock-index={index}
+                  className="w-16 h-16 glass rounded-xl text-center text-2xl font-bold text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50 [&:focus::placeholder]:opacity-0"
+                  placeholder="•"
+                  autoFocus={index === 0}
+                />
+              ))}
+            </div>
+            
+            {passcodeError && (
+              <p className="text-red-600 text-sm">{passcodeError}</p>
+            )}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   // Calculate timer display text - only show for 24h gifts after opening
   const getTimerText = () => {
     // Don't show timer for 1m gifts (removed per request)
@@ -206,12 +284,53 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
               </div>
             )}
             
-            {/* Link - show above hangman */}
-            {gift.link && (
-              <div className="mt-4 sm:mt-6">
-                <LinkEmbed url={gift.link} />
-              </div>
-            )}
+            {/* Link - show above hangman, only embed for specific platforms */}
+            {gift.link && (() => {
+              try {
+                const urlObj = new URL(gift.link)
+                const hostname = urlObj.hostname.toLowerCase()
+                const shouldEmbed = hostname.includes('youtube.com') || 
+                                   hostname.includes('youtu.be') ||
+                                   hostname.includes('instagram.com') ||
+                                   hostname.includes('x.com') ||
+                                   hostname.includes('twitter.com') ||
+                                   hostname.includes('facebook.com')
+                
+                if (shouldEmbed) {
+                  return (
+                    <div className="mt-4 sm:mt-6">
+                      <LinkEmbed url={gift.link} />
+                    </div>
+                  )
+                } else {
+                  return (
+                    <div className="mt-4 sm:mt-6">
+                      <a
+                        href={gift.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[var(--present-orange)] hover:underline break-all text-base sm:text-lg"
+                      >
+                        {gift.link}
+                      </a>
+                    </div>
+                  )
+                }
+              } catch {
+                return (
+                  <div className="mt-4 sm:mt-6">
+                    <a
+                      href={gift.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[var(--present-orange)] hover:underline break-all text-base sm:text-lg"
+                    >
+                      {gift.link}
+                    </a>
+                  </div>
+                )
+              }
+            })()}
             
             {/* Hangman - show if exists, regardless of contentType */}
             {gift.hangmanWord && (

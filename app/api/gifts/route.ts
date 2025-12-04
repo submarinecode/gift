@@ -93,6 +93,7 @@ export async function POST(req: NextRequest) {
       riddleQuestion: body.riddleQuestion,
       riddleAnswer: body.riddleAnswer,
       riddleMaxGuesses: body.riddleMaxGuesses,
+      passcode: body.passcode,
     }
 
     // Set TTL for 24h expiration (KV will auto-delete after TTL)

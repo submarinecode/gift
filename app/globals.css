@@ -24,8 +24,7 @@ body {
   inset: 0;
   pointer-events: none;
   background: radial-gradient(180px 180px at 10% 20%, rgba(255, 255, 255, 0.08), transparent),
-              radial-gradient(220px 220px at 80% 30%, rgba(255, 215, 0, 0.12), transparent),
-              radial-gradient(160px 160px at 60% 80%, rgba(204, 85, 0, 0.12), transparent);
+              radial-gradient(220px 220px at 80% 30%, rgba(255, 215, 0, 0.12), transparent);
 }
 
 .ribbon-stripes {
