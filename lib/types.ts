@@ -6,6 +6,7 @@ export interface Gift {
   content: string
   contentType: GiftContentType
   text?: string // Optional text message to display alongside image
+  audioContent?: string // Optional audio content (when image is primary)
   wrapperColor: string
   ribbonColor: string
   link?: string // Optional link to embed
@@ -22,6 +23,7 @@ export interface CreateGiftRequest {
   content: string
   contentType: GiftContentType
   text?: string // Optional text message
+  audioContent?: string // Optional audio content (when image is primary)
   wrapperColor: string
   ribbonColor: string
   link?: string // Optional link to embed

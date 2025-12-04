@@ -1,12 +1,11 @@
 "use client"
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import UnwrapAnimation from './UnwrapAnimation'
 import LinkEmbed from './LinkEmbed'
 import AudioPlayer from './AudioPlayer'
 import HangmanGame from './HangmanGame'
-import CircularTimer from './CircularTimer'
 import { Gift } from '@/lib/types'
 
 interface GiftDisplayClientProps {
@@ -25,7 +24,7 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
   // Check if gift expired (24h)
   const isExpired = gift.expiresAt && new Date(gift.expiresAt).getTime() < Date.now()
 
-  // Handle 24h countdown timer
+  // Handle 24h countdown timer - update every minute
   useEffect(() => {
     if (gift.expirationType === '24h' && gift.expiresAt && !isExpired) {
       const updateHoursTimer = () => {
@@ -43,7 +42,8 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
       }
       
       updateHoursTimer()
-      hoursTimerRef.current = setInterval(updateHoursTimer, 1000)
+      // Update every minute (60000ms) instead of every second
+      hoursTimerRef.current = setInterval(updateHoursTimer, 60000)
       
       return () => {
         if (hoursTimerRef.current) {
@@ -53,49 +53,40 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
     }
   }, [gift.expirationType, gift.expiresAt, isExpired])
 
-  // Handle bomb countdown - check on mount and when opened
+  // Handle bomb countdown - check on mount and when opened, update every second
   useEffect(() => {
     if (gift.expirationType === '1m' && opened) {
       const openedTime = localOpenedAt ? new Date(localOpenedAt).getTime() : Date.now()
-      const now = Date.now()
-      const elapsed = Math.floor((now - openedTime) / 1000)
-      const timeLeft = 60 - elapsed
+      const updateBombTimer = () => {
+        const now = Date.now()
+        const elapsed = Math.floor((now - openedTime) / 1000)
+        const timeLeft = 60 - elapsed
 
-      if (timeLeft <= 0) {
-        setHasExploded(true)
-        setBombTimeLeft(0)
-      } else {
-        setBombTimeLeft(timeLeft)
-        // Clear any existing timer
+        if (timeLeft <= 0) {
+          setHasExploded(true)
+          setBombTimeLeft(0)
+          if (bombTimerRef.current) {
+            clearInterval(bombTimerRef.current)
+            bombTimerRef.current = null
+          }
+        } else {
+          setBombTimeLeft(timeLeft)
+        }
+      }
+      
+      updateBombTimer()
+      // Update every second for the warning box
+      bombTimerRef.current = setInterval(updateBombTimer, 1000)
+
+      return () => {
         if (bombTimerRef.current) {
           clearInterval(bombTimerRef.current)
         }
-        bombTimerRef.current = setInterval(() => {
-          const currentElapsed = Math.floor((Date.now() - openedTime) / 1000)
-          const currentTimeLeft = 60 - currentElapsed
-          
-          if (currentTimeLeft <= 0) {
-            setHasExploded(true)
-            setBombTimeLeft(0)
-            if (bombTimerRef.current) {
-              clearInterval(bombTimerRef.current)
-              bombTimerRef.current = null
-            }
-          } else {
-            setBombTimeLeft(currentTimeLeft)
-          }
-        }, 1000)
-      }
-    }
-
-    return () => {
-      if (bombTimerRef.current) {
-        clearInterval(bombTimerRef.current)
       }
     }
   }, [gift.expirationType, localOpenedAt, opened])
 
-  const handleOpenGift = async () => {
+  const handleOpenGift = useCallback(async () => {
     if (opened) return
     const openedAtTime = new Date().toISOString()
     setLocalOpenedAt(openedAtTime)
@@ -107,7 +98,7 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
         body: JSON.stringify({ action: 'open' }),
       })
     } catch {}
-  }
+  }, [gift.id, opened])
 
 
   // Show expired message for 24h expiration
@@ -147,28 +138,33 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
     )
   }
 
-  // Calculate timer props
-  const showBombTimer = gift.expirationType === '1m' && opened && bombTimeLeft !== null && bombTimeLeft > 0 && !hasExploded
-  const showHoursTimer = gift.expirationType === '24h' && hoursTimeLeft !== null && hoursTimeLeft > 0 && !isExpired
+  // Calculate timer display text
+  const getTimerText = () => {
+    if (gift.expirationType === '1m' && opened && bombTimeLeft !== null && bombTimeLeft > 0 && !hasExploded) {
+      const minutes = Math.ceil(bombTimeLeft / 60)
+      return `This gift will vanish in ${minutes} minute${minutes !== 1 ? 's' : ''}`
+    }
+    if (gift.expirationType === '24h' && hoursTimeLeft !== null && hoursTimeLeft > 0 && !isExpired) {
+      const minutes = Math.ceil(hoursTimeLeft / 60)
+      const hours = Math.floor(minutes / 60)
+      const remainingMinutes = minutes % 60
+      if (hours > 0) {
+        return `This gift will vanish in ${hours} hour${hours !== 1 ? 's' : ''}${remainingMinutes > 0 ? ` and ${remainingMinutes} minute${remainingMinutes !== 1 ? 's' : ''}` : ''}`
+      }
+      return `This gift will vanish in ${minutes} minute${minutes !== 1 ? 's' : ''}`
+    }
+    return null
+  }
+
+  const timerText = getTimerText()
 
   return (
     <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
-      {/* Circular timer in top right */}
-      {showBombTimer && (
-        <CircularTimer 
-          totalSeconds={60} 
-          remainingSeconds={bombTimeLeft} 
-          size={70}
-          strokeWidth={5}
-        />
-      )}
-      {showHoursTimer && (
-        <CircularTimer 
-          totalSeconds={24 * 60 * 60} 
-          remainingSeconds={hoursTimeLeft} 
-          size={70}
-          strokeWidth={5}
-        />
+      {/* Timer text in top right */}
+      {timerText && (
+        <div className="fixed top-4 right-4 z-40 glass rounded-lg px-4 py-2">
+          <p className="text-sm font-semibold text-neutral-800">{timerText}</p>
+        </div>
       )}
       <UnwrapAnimation
         wrapperColor={gift.wrapperColor}
@@ -176,8 +172,8 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
         onComplete={handleOpenGift}
         content={
           <div className="space-y-4 sm:space-y-6 text-center px-2 sm:px-0">
-            {/* Bomb countdown timer */}
-            {gift.expirationType === '1m' && opened && bombTimeLeft !== null && bombTimeLeft > 0 && (
+            {/* Bomb countdown warning */}
+            {gift.expirationType === '1m' && opened && bombTimeLeft !== null && bombTimeLeft > 0 && !hasExploded && (
               <div className="glass rounded-xl p-4 border-2 border-red-400 bg-red-50/20 mb-4">
                 <div className="flex items-center justify-center gap-2 mb-2">
                   <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -190,31 +186,29 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
                 <p className="text-sm text-red-600">This gift will self-destruct in {bombTimeLeft} seconds!</p>
               </div>
             )}
+            
+            {/* Image */}
             {gift.contentType === 'image' && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={gift.content} alt="Gift" className="max-h-[50vh] sm:max-h-[60vh] w-auto mx-auto rounded-xl shadow-lg" />
             )}
-            {gift.contentType === 'audio' && (
+            
+            {/* Audio - show if contentType is audio OR if audioContent exists (when image is primary) */}
+            {(gift.contentType === 'audio' || gift.audioContent) && (
               <div className="flex flex-col items-center gap-3">
-                <AudioPlayer src={gift.content} className="w-full max-w-md" />
-                {gift.text && (
-                  <p className="text-base sm:text-lg md:text-xl leading-7 sm:leading-8 whitespace-pre-wrap text-neutral-800 px-2 sm:px-0">
-                    {gift.text}
-                  </p>
-                )}
+                <AudioPlayer src={gift.contentType === 'audio' ? gift.content : gift.audioContent!} className="w-full max-w-md" />
               </div>
             )}
+            
+            {/* Hangman */}
             {gift.contentType === 'hangman' && gift.hangmanWord && (
               <div className="flex flex-col items-center gap-3">
                 <HangmanGame word={gift.hangmanWord} />
-                {gift.text && (
-                  <p className="text-base sm:text-lg md:text-xl leading-7 sm:leading-8 whitespace-pre-wrap text-neutral-800 px-2 sm:px-0">
-                    {gift.text}
-                  </p>
-                )}
               </div>
             )}
-            {(gift.text || gift.contentType === 'text') && gift.contentType !== 'audio' && gift.contentType !== 'hangman' && (
+            
+            {/* Text content - show if there's text, or if contentType is text */}
+            {(gift.text || gift.contentType === 'text') && (
               <p className="text-base sm:text-lg md:text-xl leading-7 sm:leading-8 whitespace-pre-wrap text-neutral-800 px-2 sm:px-0">
                 {gift.text || gift.content}
               </p>

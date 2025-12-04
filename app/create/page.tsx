@@ -24,6 +24,7 @@ export default function CreatePage() {
   const [giftUrl, setGiftUrl] = useState<string>('')
   const [linkCopied, setLinkCopied] = useState(false)
   const [manualCopyClicked, setManualCopyClicked] = useState(false)
+  const [showCopyBox, setShowCopyBox] = useState(false)
   const [showCamera, setShowCamera] = useState(false)
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -41,32 +42,27 @@ export default function CreatePage() {
     e.preventDefault()
     setCreating(true)
     try {
-      // Determine content and type: hangman > image > audio > text priority
+      // Determine content and type: prioritize hangman, then image, then audio, then text
+      // Allow multiple content types to coexist (image + audio, image + text, audio + text)
       let content: string
       let contentType: 'image' | 'audio' | 'text' | 'hangman'
       let textContent: string | undefined
+      let audioContent: string | undefined
       
+      // Priority: hangman > image > audio > text
       if (hangmanWord.trim()) {
         content = hangmanWord.trim()
         contentType = 'hangman'
-        // Include text if provided alongside hangman
-        if (text.trim()) {
-          textContent = text.trim()
-        }
       } else if (imageB64) {
         content = imageB64
         contentType = 'image'
-        // Include text if provided alongside image
-        if (text.trim()) {
-          textContent = text.trim()
+        // If audio also exists, store it separately
+        if (audioB64) {
+          audioContent = audioB64
         }
       } else if (audioB64) {
         content = audioB64
         contentType = 'audio'
-        // Include text if provided alongside audio
-        if (text.trim()) {
-          textContent = text.trim()
-        }
       } else if (text.trim()) {
         content = text.trim()
         contentType = 'text'
@@ -75,11 +71,17 @@ export default function CreatePage() {
         setCreating(false)
         return
       }
+      
+      // Always include text if provided, regardless of primary content type
+      if (text.trim()) {
+        textContent = text.trim()
+      }
 
       const requestBody = {
         content,
         contentType,
         text: textContent,
+        audioContent,
         wrapperColor,
         ribbonColor,
         link: link.trim() || undefined,
@@ -135,17 +137,29 @@ export default function CreatePage() {
       }
       
       setGiftUrl(data.url)
-      // Automatically copy link to clipboard (with mobile fallback)
+      // Copy link to clipboard and show share on mobile
       try {
-        // Try modern clipboard API first
+        // Copy to clipboard
         if (navigator.clipboard && window.isSecureContext) {
           await navigator.clipboard.writeText(data.url)
-          setLinkCopied(true)
-          setTimeout(() => setLinkCopied(false), 5000)
-        } else {
-          // Fallback for mobile/older browsers - don't auto-copy, let user click button
-          setLinkCopied(false)
         }
+        
+        // Try Web Share API on mobile
+        if (navigator.share && /Mobile|Android|iPhone|iPad/.test(navigator.userAgent)) {
+          try {
+            await navigator.share({
+              title: 'You received a gift!',
+              text: 'Check out this gift!',
+              url: data.url,
+            })
+          } catch (shareErr) {
+            // User cancelled or share failed, that's okay
+            console.log('Share cancelled or failed:', shareErr)
+          }
+        }
+        
+        setLinkCopied(true)
+        setTimeout(() => setLinkCopied(false), 5000)
       } catch (err) {
         console.error('Failed to copy link:', err)
         setLinkCopied(false)
@@ -240,14 +254,18 @@ export default function CreatePage() {
       // Clear any existing timer first
       if (recordingTimerRef.current) {
         clearInterval(recordingTimerRef.current)
+        recordingTimerRef.current = null
       }
       
       setIsRecording(true)
       setRecordingTime(0)
 
-      // Start timer immediately
+      // Start timer immediately - use a fresh interval
       recordingTimerRef.current = setInterval(() => {
-        setRecordingTime((prev) => prev + 1)
+        setRecordingTime((prev) => {
+          const next = prev + 1
+          return next
+        })
       }, 1000)
     } catch (err) {
       console.error('Error accessing microphone:', err)
@@ -678,10 +696,20 @@ export default function CreatePage() {
           */}
 
           <button disabled={creating} className="rounded-full px-6 sm:px-8 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-orange)] text-white hover:opacity-90 transition-all disabled:opacity-50 shadow-aero hover:scale-105 active:scale-95 w-full touch-manipulation">
-            {linkCopied ? 'Link copied, share with a friend' : 'Create gift'}
+            {linkCopied ? 'Gift link copied, share it with a friend' : 'Create gift'}
           </button>
           
-          {giftUrl && (
+          {giftUrl && !showCopyBox && (
+            <button
+              type="button"
+              onClick={() => setShowCopyBox(true)}
+              className="text-sm text-neutral-600 hover:text-neutral-800 underline"
+            >
+              Show link
+            </button>
+          )}
+          
+          {giftUrl && showCopyBox && (
             <div className="space-y-2 pt-2">
               <label className="text-sm sm:text-base text-neutral-700 font-semibold">Copy link</label>
               <div className="flex gap-2">
