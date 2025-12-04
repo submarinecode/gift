@@ -15,7 +15,7 @@ export default function CreatePage() {
   const [recordingTime, setRecordingTime] = useState(0)
   const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null)
   const [audioChunks, setAudioChunks] = useState<Blob[]>([])
-  const recordingTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const recordingTimerRef = useRef<number | null>(null)
   const [wrapperColor, setWrapperColor] = useState('#CC5500')
   const [ribbonColor, setRibbonColor] = useState('#FFD700')
   const [expirationType, setExpirationType] = useState<ExpirationType>('permanent')
@@ -226,6 +226,24 @@ export default function CreatePage() {
   }, [stopCamera])
 
   const startRecording = useCallback(async () => {
+    // Start timer immediately when user clicks record
+    setIsRecording(true)
+    setRecordingTime(0)
+    
+    // Clear any existing timer first
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current)
+      recordingTimerRef.current = null
+    }
+    
+    // Start timer immediately - use window.setInterval to ensure it works
+    recordingTimerRef.current = window.setInterval(() => {
+      setRecordingTime((prev) => {
+        const newTime = prev + 1
+        return newTime
+      })
+    }, 1000)
+    
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       const recorder = new MediaRecorder(stream)
@@ -250,26 +268,15 @@ export default function CreatePage() {
       recorder.start()
       setMediaRecorder(recorder)
       setAudioChunks(chunks)
-      
-      // Clear any existing timer first
+    } catch (err) {
+      console.error('Error accessing microphone:', err)
+      setAlert({ message: 'Unable to access microphone. Please check permissions.', type: 'error' })
+      // Stop timer if microphone access fails
+      setIsRecording(false)
       if (recordingTimerRef.current) {
         clearInterval(recordingTimerRef.current)
         recordingTimerRef.current = null
       }
-      
-      setIsRecording(true)
-      setRecordingTime(0)
-
-      // Start timer immediately - use a fresh interval
-      recordingTimerRef.current = setInterval(() => {
-        setRecordingTime((prev) => {
-          const next = prev + 1
-          return next
-        })
-      }, 1000)
-    } catch (err) {
-      console.error('Error accessing microphone:', err)
-      setAlert({ message: 'Unable to access microphone. Please check permissions.', type: 'error' })
     }
   }, [])
 
@@ -298,15 +305,17 @@ export default function CreatePage() {
   }, [mediaRecorder, isRecording])
 
   useEffect(() => {
+    // Only cleanup on unmount, not when recording state changes
     return () => {
       if (recordingTimerRef.current) {
         clearInterval(recordingTimerRef.current)
+        recordingTimerRef.current = null
       }
-      if (mediaRecorder && isRecording) {
+      if (mediaRecorder) {
         mediaRecorder.stop()
       }
     }
-  }, [mediaRecorder, isRecording])
+  }, []) // Empty dependency array - only cleanup on unmount
 
   const copyToClipboard = useCallback(async (text: string) => {
     try {

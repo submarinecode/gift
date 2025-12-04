@@ -138,9 +138,11 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
     )
   }
 
-  // Calculate timer display text
+  // Calculate timer display text - only show after gift is opened
   const getTimerText = () => {
-    if (gift.expirationType === '1m' && opened && bombTimeLeft !== null && bombTimeLeft > 0 && !hasExploded) {
+    if (!opened) return null
+    
+    if (gift.expirationType === '1m' && bombTimeLeft !== null && bombTimeLeft > 0 && !hasExploded) {
       const minutes = Math.ceil(bombTimeLeft / 60)
       return `This gift will vanish in ${minutes} minute${minutes !== 1 ? 's' : ''}`
     }
