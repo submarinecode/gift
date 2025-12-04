@@ -3,14 +3,14 @@ import type { Metadata, Viewport } from 'next'
 
 export const metadata: Metadata = {
   title: 'gift',
-  description: 'Send a daily gift of love',
+  description: 'Send digital gifts!',
   icons: {
     icon: '/icon.svg',
     apple: '/icon.svg',
   },
   openGraph: {
     title: 'gift',
-    description: 'Send a daily gift of love',
+    description: 'Send digital gifts!',
     type: 'website',
     images: [
       {
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'gift',
-    description: 'Send a daily gift of love',
+    description: 'Send digital gifts!',
     images: ['/image.png'],
   },
 }
