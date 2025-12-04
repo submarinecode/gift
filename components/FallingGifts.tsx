@@ -11,6 +11,11 @@ interface FallingGift {
   ribbonColor: string
   animationDuration: number
   delay: number
+  top: number
+}
+
+interface FallingGiftsProps {
+  boxRef?: React.RefObject<HTMLDivElement>
 }
 
 const GIFT_SIZE = 100
@@ -40,11 +45,15 @@ function getRandomDuration() {
   return 10 // Constant 10 seconds for consistent flow
 }
 
-export default function FallingGifts() {
+export default function FallingGifts({ boxRef }: FallingGiftsProps) {
   const [gifts, setGifts] = useState<FallingGift[]>([])
+  const [giftsBehindBox, setGiftsBehindBox] = useState<Set<number>>(new Set())
   const containerRef = useRef<HTMLDivElement>(null)
   const nextIdRef = useRef(0)
   const giftPositionsRef = useRef<Set<number>>(new Set())
+  const animationFrameRef = useRef<number>()
+  const startTimeRef = useRef<number>(Date.now())
+  const giftsRef = useRef<FallingGift[]>([])
 
   function isPositionValid(left: number): boolean {
     // Check if position is far enough from existing gifts
@@ -82,17 +91,72 @@ export default function FallingGifts() {
       ribbonColor: color.ribbon,
       animationDuration: animationDuration,
       delay: 0,
+      top: -100,
     }
-    setGifts((prev) => [...prev, newGift])
+    setGifts((prev) => {
+      const updated = [...prev, newGift]
+      giftsRef.current = updated
+      return updated
+    })
     
     // Remove gift after animation completes
     setTimeout(() => {
-      setGifts((prev) => prev.filter(g => g.id !== newGift.id))
+      setGifts((prev) => {
+        const updated = prev.filter(g => g.id !== newGift.id)
+        giftsRef.current = updated
+        return updated
+      })
       giftPositionsRef.current.delete(left)
     }, animationDuration * 1000)
   }
 
   useEffect(() => {
+    if (!boxRef?.current) return
+    
+    const updateGiftPositions = () => {
+      if (!boxRef?.current) {
+        animationFrameRef.current = requestAnimationFrame(updateGiftPositions)
+        return
+      }
+      
+      const currentTime = Date.now() - startTimeRef.current
+      const behindSet = new Set<number>()
+      const boxRect = boxRef.current.getBoundingClientRect()
+      
+      // Use ref to get current gifts without causing re-renders
+      giftsRef.current.forEach((gift) => {
+        const giftLeft = (gift.left / 100) * window.innerWidth
+        
+        // Calculate current vertical position based on animation progress
+        const elapsed = currentTime - (gift.delay * 1000)
+        const progress = Math.max(0, Math.min(1, elapsed / (gift.animationDuration * 1000)))
+        const currentTop = -100 + (window.innerHeight + 200) * progress
+        
+        // Check if gift is within box bounds
+        const isHorizontallyOverlapping = giftLeft + GIFT_SIZE > boxRect.left && giftLeft < boxRect.right
+        const isVerticallyOverlapping = currentTop + GIFT_SIZE > boxRect.top && currentTop < boxRect.bottom
+        
+        if (isHorizontallyOverlapping && isVerticallyOverlapping) {
+          behindSet.add(gift.id)
+        }
+      })
+      
+      setGiftsBehindBox(behindSet)
+      animationFrameRef.current = requestAnimationFrame(updateGiftPositions)
+    }
+    
+    animationFrameRef.current = requestAnimationFrame(updateGiftPositions)
+    
+    return () => {
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current)
+      }
+    }
+  }, [boxRef])
+
+  useEffect(() => {
+    startTimeRef.current = Date.now()
+    
     // Initialize with gifts spread across the animation duration
     const initialGifts: FallingGift[] = []
     giftPositionsRef.current.clear()
@@ -112,16 +176,22 @@ export default function FallingGifts() {
         ribbonColor: color.ribbon,
         animationDuration: animationDuration,
         delay: delay,
+        top: -100,
       }
       initialGifts.push(gift)
       
       // Remove gift after animation completes
       setTimeout(() => {
-        setGifts((prev) => prev.filter(g => g.id !== gift.id))
+        setGifts((prev) => {
+          const updated = prev.filter(g => g.id !== gift.id)
+          giftsRef.current = updated
+          return updated
+        })
         giftPositionsRef.current.delete(left)
       }, (animationDuration + delay) * 1000)
     }
     setGifts(initialGifts)
+    giftsRef.current = initialGifts
 
     // Spawn new gifts at constant rate to maintain flow
     // With 10 second duration and 35 gifts, we need 3.5 gifts per second
@@ -140,15 +210,22 @@ export default function FallingGifts() {
             ribbonColor: color.ribbon,
             animationDuration: animationDuration,
             delay: 0,
+            top: -100,
           }
           
           // Remove gift after animation completes
           setTimeout(() => {
-            setGifts((p) => p.filter(g => g.id !== newGift.id))
+            setGifts((p) => {
+              const updated = p.filter(g => g.id !== newGift.id)
+              giftsRef.current = updated
+              return updated
+            })
             giftPositionsRef.current.delete(left)
           }, animationDuration * 1000)
           
-          return [...prev, newGift]
+          const updated = [...prev, newGift]
+          giftsRef.current = updated
+          return updated
         }
         return prev
       })
@@ -172,27 +249,32 @@ export default function FallingGifts() {
       style={{ height: '100vh' }}
       onClick={handleClick}
     >
-      {gifts.map((gift) => (
-        <div
-          key={gift.id}
-          className="absolute falling-gift pointer-events-none"
-          style={{
-            left: `${gift.left}%`,
-            top: '-100px',
-            '--rotation': `${gift.rotation}deg`,
-            '--duration': `${gift.animationDuration}s`,
-            '--delay': `${gift.delay}s`,
-            willChange: 'transform',
-          } as React.CSSProperties & { '--rotation': string; '--duration': string; '--delay': string }}
-        >
-          <GiftBox
-            wrapperColor={gift.wrapperColor}
-            ribbonColor={gift.ribbonColor}
-            size={GIFT_SIZE}
-            pulsing={false}
-          />
-        </div>
-      ))}
+      {gifts.map((gift) => {
+        const isBehind = giftsBehindBox.has(gift.id)
+        
+        return (
+          <div
+            key={gift.id}
+            className="absolute falling-gift pointer-events-none"
+            style={{
+              left: `${gift.left}%`,
+              top: '-100px',
+              '--rotation': `${gift.rotation}deg`,
+              '--duration': `${gift.animationDuration}s`,
+              '--delay': `${gift.delay}s`,
+              willChange: 'transform',
+              filter: isBehind ? 'blur(8px)' : 'none',
+            } as React.CSSProperties & { '--rotation': string; '--duration': string; '--delay': string }}
+          >
+            <GiftBox
+              wrapperColor={gift.wrapperColor}
+              ribbonColor={gift.ribbonColor}
+              size={GIFT_SIZE}
+              pulsing={false}
+            />
+          </div>
+        )
+      })}
     </div>
   )
 }

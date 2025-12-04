@@ -754,27 +754,31 @@ export default function CreatePage() {
             />
             <p className="text-xs text-neutral-500">Add a link to embed (social media, news, etc.)</p>
             {link.trim() && (() => {
-              const normalizedLink = normalizeUrl(link.trim()) || link.trim()
-              const urlObj = new URL(normalizedLink)
-              const hostname = urlObj.hostname.toLowerCase()
-              const shouldEmbed = hostname.includes('youtube.com') || 
-                                 hostname.includes('youtu.be') ||
-                                 hostname.includes('instagram.com') ||
-                                 hostname.includes('x.com') ||
-                                 hostname.includes('twitter.com') ||
-                                 hostname.includes('facebook.com')
-              
-              if (shouldEmbed) {
-                return (
-                  <div className="mt-4 glass rounded-xl p-4 border-2 border-solid border-neutral-300">
-                    <p className="text-xs text-neutral-600 mb-2 font-semibold">Preview:</p>
-                    <LinkEmbed url={normalizedLink} />
-                  </div>
-                )
-              } else {
+              try {
+                const normalizedLink = normalizeUrl(link.trim()) || link.trim()
+                const urlObj = new URL(normalizedLink)
+                const hostname = urlObj.hostname.toLowerCase()
+                const shouldEmbed = hostname.includes('youtube.com')
+                
+                if (shouldEmbed) {
+                  return (
+                    <div className="mt-4 glass rounded-xl p-4 border-2 border-solid border-neutral-300">
+                      <p className="text-xs text-neutral-600 mb-2 font-semibold">Preview:</p>
+                      <LinkEmbed url={normalizedLink} />
+                    </div>
+                  )
+                } else {
+                  return (
+                    <div className="mt-2 text-xs text-neutral-500">
+                      Link will be displayed as: <a href={normalizedLink} target="_blank" rel="noopener noreferrer" className="text-[var(--present-orange)] hover:underline break-all">{normalizedLink}</a>
+                    </div>
+                  )
+                }
+              } catch (error) {
+                // Invalid URL - just show the link as text without breaking
                 return (
                   <div className="mt-2 text-xs text-neutral-500">
-                    Link will be displayed as: <a href={normalizedLink} target="_blank" rel="noopener noreferrer" className="text-[var(--present-orange)] hover:underline break-all">{normalizedLink}</a>
+                    Link will be displayed as: <span className="text-[var(--present-orange)] break-all">{link.trim()}</span>
                   </div>
                 )
               }
