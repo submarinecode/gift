@@ -1,131 +1,126 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { kvSet, kvGet } from '@/lib/kv'
-import { CreateGiftRequest, Gift } from '@/lib/types'
+import { kvSet, kvGet, StorageError } from '@/lib/kv'
+import { CreateGiftRequest, ExpirationType, Gift, GiftContentType } from '@/lib/types'
+import { isAudioDataUrl, isHexColor, isImageDataUrl, MAX_STORED_CHARS, normalizeUrl } from '@/lib/utils'
+
+export const dynamic = 'force-dynamic'
+
+const CONTENT_TYPES: GiftContentType[] = ['image', 'text', 'audio', 'hangman', 'wordle', 'crossword', 'riddle']
+const EXPIRATIONS: ExpirationType[] = ['permanent', '24h', '1m']
+
+function fail(message: string, status = 400) {
+  return NextResponse.json({ error: message }, { status })
+}
 
 export async function POST(req: NextRequest) {
   try {
     let body: CreateGiftRequest
     try {
       body = (await req.json()) as CreateGiftRequest
-    } catch (error) {
-      console.error('JSON parse error:', error)
-      return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 })
+    } catch {
+      return fail('Invalid JSON payload')
     }
 
-    // Validate required fields
-    if (!body) {
-      return NextResponse.json({ error: 'Request body is required' }, { status: 400 })
+    if (!body || typeof body !== 'object') return fail('Request body is required')
+    if (typeof body.content !== 'string' || body.content.length === 0) {
+      return fail('Content is required and must be a string')
+    }
+    if (body.content.length > MAX_STORED_CHARS) {
+      return fail('That gift is too large. Try a smaller image or a shorter recording.')
+    }
+    if (!CONTENT_TYPES.includes(body.contentType)) {
+      return fail('Content type is not supported')
     }
 
-    if (!body.content || typeof body.content !== 'string') {
-      return NextResponse.json({ error: 'Content is required and must be a string' }, { status: 400 })
+    if (body.contentType === 'text' && body.content.trim() === '') return fail('Text content cannot be empty')
+    if (body.contentType === 'text' && body.content.length > 20_000) return fail('Message is too long')
+    if (body.contentType === 'image' && !isImageDataUrl(body.content)) {
+      return fail('Image must be a PNG, JPEG, GIF, or WebP')
+    }
+    if (body.contentType === 'audio' && !isAudioDataUrl(body.content)) {
+      return fail('Audio must be a recorded or uploaded audio file')
+    }
+    if (body.contentType === 'hangman' && !body.hangmanWord?.trim()) {
+      return fail('Hangman word or phrase is required')
+    }
+    if (body.contentType === 'wordle' && !/^[a-zA-Z]{5}$/.test(body.wordleWord?.trim() || '')) {
+      return fail('Wordle word must be exactly 5 letters')
+    }
+    if (body.contentType === 'crossword' && (!body.crosswordData?.words || body.crosswordData.words.length === 0)) {
+      return fail('Crossword data with at least one word is required')
+    }
+    if (body.contentType === 'riddle' && (!body.riddleQuestion?.trim() || !body.riddleAnswer?.trim())) {
+      return fail('Riddle question and answer are required')
     }
 
-    // For text content, ensure it's not just whitespace
-    if (body.contentType === 'text' && body.content.trim() === '') {
-      return NextResponse.json({ error: 'Text content cannot be empty' }, { status: 400 })
+    if (body.wrapperColor && !isHexColor(body.wrapperColor)) return fail('Wrapping color must be a hex color')
+    if (body.ribbonColor && !isHexColor(body.ribbonColor)) return fail('Ribbon color must be a hex color')
+
+    let link: string | undefined
+    if (body.link?.trim()) {
+      const normalized = normalizeUrl(body.link)
+      if (!normalized) return fail('Please enter a valid public website URL')
+      link = normalized
     }
 
-    // For image content, ensure it's not empty
-    if (body.contentType === 'image' && body.content.length === 0) {
-      return NextResponse.json({ error: 'Image content cannot be empty' }, { status: 400 })
-    }
+    if (body.text && body.text.length > 20_000) return fail('Message is too long')
+    if (body.imageContent && !isImageDataUrl(body.imageContent)) return fail('Image must be a PNG, JPEG, GIF, or WebP')
+    if (body.audioContent && !isAudioDataUrl(body.audioContent)) return fail('Audio must be a recorded or uploaded audio file')
 
-    if (!body.contentType || !['image', 'text', 'audio', 'hangman', 'wordle', 'crossword', 'riddle'].includes(body.contentType)) {
-      return NextResponse.json({ error: 'ContentType must be one of: "image", "text", "audio", "hangman", "wordle", "crossword", "riddle"' }, { status: 400 })
-    }
-    
-    // For hangman content, ensure hangmanWord is provided
-    if (body.contentType === 'hangman' && (!body.hangmanWord || body.hangmanWord.trim() === '')) {
-      return NextResponse.json({ error: 'Hangman word/phrase is required for hangman content type' }, { status: 400 })
-    }
-
-    // For wordle content, ensure wordleWord is provided
-    if (body.contentType === 'wordle' && (!body.wordleWord || body.wordleWord.trim().length !== 5)) {
-      return NextResponse.json({ error: 'Wordle word must be exactly 5 letters' }, { status: 400 })
-    }
-
-    // For crossword content, ensure crosswordData is provided
-    if (body.contentType === 'crossword' && (!body.crosswordData || !body.crosswordData.words || body.crosswordData.words.length === 0)) {
-      return NextResponse.json({ error: 'Crossword data with at least one word is required' }, { status: 400 })
-    }
-
-    // For riddle content, ensure question and answer are provided
-    if (body.contentType === 'riddle' && (!body.riddleQuestion || !body.riddleAnswer)) {
-      return NextResponse.json({ error: 'Riddle question and answer are required' }, { status: 400 })
-    }
-
-    // For audio content, ensure it's not empty
-    if (body.contentType === 'audio' && body.content.length === 0) {
-      return NextResponse.json({ error: 'Audio content cannot be empty' }, { status: 400 })
-    }
+    const expirationType = body.expirationType && EXPIRATIONS.includes(body.expirationType) ? body.expirationType : 'permanent'
+    const passcode = typeof body.passcode === 'string' && /^\d{4}$/.test(body.passcode) ? body.passcode : undefined
+    const riddleMaxGuesses =
+      typeof body.riddleMaxGuesses === 'number' && body.riddleMaxGuesses >= 1 && body.riddleMaxGuesses <= 10
+        ? Math.floor(body.riddleMaxGuesses)
+        : undefined
 
     const id = crypto.randomUUID()
     const now = new Date()
-    const expirationType = body.expirationType || 'permanent'
-    
-    // Calculate expiresAt based on expirationType
-    let expiresAt: Date | null = null
-    if (expirationType === '24h') {
-      expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000)
-    }
-    // For '1m' (bomb), expiresAt is null - expiration happens after opening
+    const expiresAt = expirationType === '24h' ? new Date(now.getTime() + 24 * 60 * 60 * 1000) : null
 
     const gift: Gift = {
       id,
-      content: body.content,
+      content: body.contentType === 'text' ? body.content.trim() : body.content,
       contentType: body.contentType,
-      text: body.text,
+      text: body.text?.trim() || undefined,
       audioContent: body.audioContent,
       imageContent: body.imageContent,
-      wrapperColor: body.wrapperColor || '#DC143C',
+      wrapperColor: body.wrapperColor || '#CC5500',
       ribbonColor: body.ribbonColor || '#FFD700',
-      link: body.link,
+      link,
       createdAt: now.toISOString(),
       expiresAt: expiresAt ? expiresAt.toISOString() : null,
       expirationType,
       openedAt: null,
       opened: false,
       thanks: 0,
-      hangmanWord: body.hangmanWord,
-      wordleWord: body.wordleWord,
-      wordleHint: body.wordleHint,
+      hangmanWord: body.hangmanWord?.trim() || undefined,
+      wordleWord: body.wordleWord?.trim().toUpperCase() || undefined,
+      wordleHint: body.wordleHint?.trim() || undefined,
       crosswordData: body.crosswordData,
-      riddleQuestion: body.riddleQuestion,
-      riddleAnswer: body.riddleAnswer,
-      riddleMaxGuesses: body.riddleMaxGuesses,
-      passcode: body.passcode,
+      riddleQuestion: body.riddleQuestion?.trim() || undefined,
+      riddleAnswer: body.riddleAnswer?.trim() || undefined,
+      riddleMaxGuesses,
+      passcode,
     }
 
-    // Set TTL for 24h expiration (KV will auto-delete after TTL)
     const ttl = expiresAt ? Math.floor((expiresAt.getTime() - now.getTime()) / 1000) : undefined
-    
-    // Store the gift
     await kvSet(`gift:${id}`, gift, ttl)
 
-    // Verify the gift was stored (helps catch race conditions, especially on first request)
-    let storedGift = await kvGet<Gift>(`gift:${id}`)
+    const storedGift = await kvGet<Gift>(`gift:${id}`)
     if (!storedGift) {
-      // Retry once if storage failed
       await kvSet(`gift:${id}`, gift, ttl)
-      // Small delay to ensure KV has processed
-      await new Promise(resolve => setTimeout(resolve, 100))
-      storedGift = await kvGet<Gift>(`gift:${id}`)
-      if (!storedGift) {
-        console.error('Failed to store gift after retry:', id)
-        return NextResponse.json({ error: 'Failed to store gift' }, { status: 500 })
-      }
+      const retried = await kvGet<Gift>(`gift:${id}`)
+      if (!retried) return fail('Failed to store gift', 500)
     }
 
-    // Get the origin for the URL
-    const origin = req.headers.get('origin') || req.nextUrl.origin || 'http://localhost:3000'
-    const url = `${origin}/gift/${id}`
-    
-    return NextResponse.json({ id, url })
+    const origin = req.nextUrl.origin || 'http://localhost:3000'
+    return NextResponse.json({ id, url: `${origin}/gift/${id}` })
   } catch (error) {
     console.error('Error creating gift:', error)
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
-    return NextResponse.json({ error: `Failed to create gift: ${errorMessage}` }, { status: 500 })
+    if (error instanceof StorageError) {
+      return fail('Gift storage is unavailable right now. Please try again later.', 503)
+    }
+    return fail('Failed to create gift', 500)
   }
 }
-

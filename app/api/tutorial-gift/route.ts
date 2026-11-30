@@ -1,36 +1,37 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { kvGet, kvSet } from '@/lib/kv'
+import { kvSet, StorageError } from '@/lib/kv'
 import { Gift } from '@/lib/types'
+
+export const dynamic = 'force-dynamic'
 
 const TUTORIAL_GIFT_ID = 'tutorial-gift'
 
-export async function GET(req: NextRequest) {
-  try {
-    // Always recreate the tutorial gift to ensure it exists and is up to date
-    const now = new Date()
-    const tutorialText = `Welcome to gift! 🎁
+const TUTORIAL_TEXT = `Welcome to gift!
 
 Here's how to use this site:
 
 1. Click "wrap a gift" on the home page
-2. Add your message, image, or both
+2. Add your message, image, voice note, or a link
 3. Customize the wrapper and ribbon colors
 4. Share the link with someone special
-5. They'll see an animated unwrapping experience!
+5. They'll see an animated unwrapping experience
 
 You can also:
-• Add YouTube links to embed videos
-• Create puzzles (hangman, wordle, crosswords, riddles)
+• Add links to videos, posts, and articles
+• Create puzzles (hangman, wordle, and riddles)
 • Add a passcode to lock your gift
 • Choose when your gift expires
 
-Have fun sending gifts! 💝`
+Have fun sending gifts!`
 
+export async function GET(req: NextRequest) {
+  try {
+    const now = new Date()
     const tutorialGift: Gift = {
       id: TUTORIAL_GIFT_ID,
-      content: '',
+      content: TUTORIAL_TEXT,
       contentType: 'text',
-      text: tutorialText,
+      text: TUTORIAL_TEXT,
       wrapperColor: '#CC5500',
       ribbonColor: '#FFD700',
       createdAt: now.toISOString(),
@@ -40,18 +41,14 @@ Have fun sending gifts! 💝`
       opened: false,
       thanks: 0,
     }
-    
-    // Store/update the tutorial gift (no expiration)
+
     await kvSet(`gift:${TUTORIAL_GIFT_ID}`, tutorialGift)
-    
-    // Get the origin for the URL
-    const origin = req.headers.get('origin') || req.nextUrl.origin || 'http://localhost:3000'
-    const url = `${origin}/gift/${TUTORIAL_GIFT_ID}`
-    
-    return NextResponse.json({ id: TUTORIAL_GIFT_ID, url })
+
+    const origin = req.nextUrl.origin || 'http://localhost:3000'
+    return NextResponse.json({ id: TUTORIAL_GIFT_ID, url: `${origin}/gift/${TUTORIAL_GIFT_ID}` })
   } catch (error) {
     console.error('Error getting tutorial gift:', error)
-    return NextResponse.json({ error: 'Failed to get tutorial gift' }, { status: 500 })
+    const status = error instanceof StorageError ? 503 : 500
+    return NextResponse.json({ error: 'Failed to prepare the tutorial gift' }, { status })
   }
 }
-

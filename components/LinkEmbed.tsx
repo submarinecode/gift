@@ -6,6 +6,12 @@ interface LinkEmbedProps {
   url: string
 }
 
+declare global {
+  interface Window {
+    twttr?: { widgets?: { load: (element: HTMLElement | null) => void } }
+  }
+}
+
 export default function LinkEmbed({ url }: LinkEmbedProps) {
   const [embedHtml, setEmbedHtml] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -14,7 +20,10 @@ export default function LinkEmbed({ url }: LinkEmbedProps) {
   const scriptLoadedRef = useRef(false)
 
   useEffect(() => {
-    if (!url) return
+    if (!url) {
+      setLoading(false)
+      return
+    }
 
     const fetchEmbed = async () => {
       try {
@@ -39,8 +48,8 @@ export default function LinkEmbed({ url }: LinkEmbedProps) {
                   scriptLoadedRef.current = true
                   // Trigger widget rendering after a short delay
                   setTimeout(() => {
-                    if ((window as any).twttr && (window as any).twttr.widgets) {
-                      (window as any).twttr.widgets.load(embedRef.current)
+                    if (window.twttr?.widgets) {
+                      window.twttr.widgets.load(embedRef.current)
                     }
                   }, 100)
                 }
@@ -50,9 +59,9 @@ export default function LinkEmbed({ url }: LinkEmbedProps) {
                   existingScript.remove()
                 }
                 document.body.appendChild(script)
-              } else if ((window as any).twttr && (window as any).twttr.widgets) {
+              } else if (window.twttr?.widgets) {
                 setTimeout(() => {
-                  (window as any).twttr.widgets.load(embedRef.current)
+                  window.twttr?.widgets?.load(embedRef.current)
                 }, 100)
               }
             }, 100)
@@ -76,7 +85,7 @@ export default function LinkEmbed({ url }: LinkEmbedProps) {
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
-        <div className="text-neutral-500">Loading...</div>
+        <div className="text-neutral-600" role="status">Loading link…</div>
       </div>
     )
   }

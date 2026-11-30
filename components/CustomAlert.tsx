@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export type AlertType = 'error' | 'warning' | 'info'
 
@@ -14,18 +14,18 @@ interface CustomAlertProps {
 export default function CustomAlert({ message, type = 'info', onClose, duration = 4000 }: CustomAlertProps) {
   const [isVisible, setIsVisible] = useState(false)
 
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
   useEffect(() => {
-    // Trigger animation
     setIsVisible(true)
-    
-    // Auto-close after duration
     const timer = setTimeout(() => {
       setIsVisible(false)
-      setTimeout(onClose, 300) // Wait for fade out animation
+      setTimeout(() => onCloseRef.current(), 300)
     }, duration)
 
     return () => clearTimeout(timer)
-  }, [duration, onClose])
+  }, [duration, message])
 
   const handleClose = () => {
     setIsVisible(false)
@@ -76,6 +76,9 @@ export default function CustomAlert({ message, type = 'info', onClose, duration 
       onClick={handleClose}
     >
       <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="alert-message"
         className={`glass rounded-2xl p-6 max-w-md w-full border-2 ${getTypeStyles()} transform transition-all duration-300 ${
           isVisible ? 'scale-100 translate-y-0' : 'scale-95 translate-y-4'
         }`}
@@ -84,10 +87,12 @@ export default function CustomAlert({ message, type = 'info', onClose, duration 
         <div className="flex items-start gap-4">
           <div className="flex-shrink-0">{getIcon()}</div>
           <div className="flex-1">
-            <p className="text-base sm:text-lg text-neutral-800 font-medium">{message}</p>
+            <p id="alert-message" className="text-base sm:text-lg text-neutral-800 font-medium">{message}</p>
           </div>
           <button
+            type="button"
             onClick={handleClose}
+            aria-label="Dismiss"
             className="flex-shrink-0 text-neutral-400 hover:text-neutral-600 transition-colors"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -97,6 +102,7 @@ export default function CustomAlert({ message, type = 'info', onClose, duration 
         </div>
         <div className="mt-4 flex justify-end">
           <button
+            type="button"
             onClick={handleClose}
             className="px-4 py-2 rounded-lg bg-[var(--present-orange)] text-white font-semibold hover:opacity-90 transition-all"
           >

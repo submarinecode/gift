@@ -83,7 +83,9 @@ export default function AudioPlayer({ src, className = '' }: AudioPlayerProps) {
       {/* Main controls */}
       <div className="flex items-center gap-3 mb-3">
         <button
+          type="button"
           onClick={togglePlay}
+          aria-label={isPlaying ? 'Pause voice message' : 'Play voice message'}
           className="flex-shrink-0 w-12 h-12 rounded-full bg-[var(--present-orange)] text-white flex items-center justify-center hover:opacity-90 transition-all"
         >
           {isPlaying ? (
@@ -104,9 +106,12 @@ export default function AudioPlayer({ src, className = '' }: AudioPlayerProps) {
             max={duration || 0}
             value={currentTime}
             onChange={handleSeek}
+            aria-label="Seek"
             className="w-full h-2 bg-neutral-200 rounded-lg appearance-none cursor-pointer accent-[var(--present-orange)]"
             style={{
-              background: `linear-gradient(to right, var(--present-orange) 0%, var(--present-orange) ${(currentTime / duration) * 100}%, #e5e5e5 ${(currentTime / duration) * 100}%, #e5e5e5 100%)`
+              background: duration
+                ? `linear-gradient(to right, var(--present-orange) 0%, var(--present-orange) ${(currentTime / duration) * 100}%, #e5e5e5 ${(currentTime / duration) * 100}%, #e5e5e5 100%)`
+                : undefined,
             }}
           />
           <div className="flex justify-between text-xs text-neutral-600 mt-1">
@@ -118,6 +123,7 @@ export default function AudioPlayer({ src, className = '' }: AudioPlayerProps) {
 
       {/* Advanced controls toggle */}
       <button
+        type="button"
         onClick={() => setShowControls(!showControls)}
         className="text-xs text-neutral-600 hover:text-neutral-800 underline mb-2"
       >
@@ -139,6 +145,7 @@ export default function AudioPlayer({ src, className = '' }: AudioPlayerProps) {
               step="0.01"
               value={volume}
               onChange={(e) => setVolume(parseFloat(e.target.value))}
+              aria-label="Volume"
               className="flex-1 h-2 bg-neutral-200 rounded-lg appearance-none cursor-pointer accent-[var(--present-orange)]"
             />
             <span className="text-xs text-neutral-600 w-12 text-right">{Math.round(volume * 100)}%</span>
@@ -151,6 +158,7 @@ export default function AudioPlayer({ src, className = '' }: AudioPlayerProps) {
               {speedOptions.map((speed) => (
                 <button
                   key={speed}
+                  type="button"
                   onClick={() => setPlaybackRate(speed)}
                   className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                     playbackRate === speed

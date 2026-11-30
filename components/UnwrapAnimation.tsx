@@ -100,8 +100,8 @@ export default function UnwrapAnimation({ wrapperColor, ribbonColor, content, on
             </div>
           </div>
           <div className="text-center mt-6 sm:mt-8">
-            <button onClick={open} className="rounded-full px-6 sm:px-8 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-yellow)] text-black hover:opacity-90 transition-all shadow-aero hover:scale-105 active:scale-95 touch-manipulation">
-              Open Gift!
+            <button type="button" onClick={open} className="rounded-full px-6 sm:px-8 py-3 sm:py-4 font-bold text-base sm:text-lg bg-[var(--present-yellow)] text-neutral-950 hover:opacity-90 transition-opacity shadow-aero touch-manipulation">
+              Open gift
             </button>
           </div>
         </div>
@@ -110,28 +110,15 @@ export default function UnwrapAnimation({ wrapperColor, ribbonColor, content, on
       {/* peel animation overlay */}
       {!opened && animating && (
         <div className="absolute inset-0 z-20 overflow-hidden">
-          <div className="absolute inset-0 origin-left animate-[peel_1.6s_ease-in-out_forwards]" style={{ background: wrapperColor }} />
-          <style jsx>{`
-            @keyframes peel {
-              0% { transform: rotate(0deg) translateX(0); opacity: 1; }
-              60% { transform: rotate(-12deg) translateX(-10%); opacity: 0.9; }
-              100% { transform: rotate(-25deg) translateX(-120%); opacity: 0; }
-            }
-          `}</style>
+          <div className="absolute inset-0 origin-left animate-peel" style={{ background: wrapperColor }} />
         </div>
       )}
 
       {opened && (
-        <div className="relative z-10 w-full h-full flex items-center justify-center animate-[fadeIn_0.5s_ease-in]">
-          <div className="glass rounded-3xl max-w-2xl w-[92%] h-[92%] p-4 sm:p-8 overflow-auto">
+        <div className="relative z-10 w-full flex items-center justify-center animate-fade-in">
+          <div className="glass rounded-3xl max-w-2xl w-full max-h-[85vh] p-4 sm:p-8 overflow-auto">
             {content}
           </div>
-          <style jsx>{`
-            @keyframes fadeIn {
-              from { opacity: 0; transform: scale(0.95); }
-              to { opacity: 1; transform: scale(1); }
-            }
-          `}</style>
         </div>
       )}
     </div>

@@ -47,7 +47,33 @@ body {
 }
 
 .falling-gift {
-  animation: fall var(--duration, 10s) linear var(--delay, 0s) forwards;
-  animation-play-state: running !important;
+  animation: fall var(--duration, 12s) linear var(--delay, 0s) forwards;
+}
+
+@keyframes peel {
+  0% { transform: rotate(0deg) translateX(0); opacity: 1; }
+  60% { transform: rotate(-12deg) translateX(-10%); opacity: 0.9; }
+  100% { transform: rotate(-25deg) translateX(-120%); opacity: 0; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.animate-peel {
+  animation: peel 1.6s ease-in-out forwards;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.45s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .falling-gift,
+  .animate-peel,
+  .animate-fade-in {
+    animation: none !important;
+  }
 }
 

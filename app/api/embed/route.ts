@@ -1,4 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { parsePublicHttpUrl, sanitizeEmbedHtml } from '@/lib/utils'
+import { readLimitedText, safeFetch } from '@/lib/safeFetch'
+
+export const dynamic = 'force-dynamic'
+
+function htmlResponse(html: string) {
+  return NextResponse.json({ html: sanitizeEmbedHtml(html) })
+}
 
 // Helper function to escape HTML entities
 function escapeHtml(text: string): string {
@@ -78,10 +86,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'URL parameter is required' }, { status: 400 })
   }
 
-  try {
-    // Validate URL
-    new URL(url)
-  } catch {
+  if (!parsePublicHttpUrl(url)) {
     return NextResponse.json({ error: 'Invalid URL' }, { status: 400 })
   }
 
@@ -93,9 +98,9 @@ export async function GET(req: NextRequest) {
       const postMatch = url.match(/instagram\.com\/p\/([^\/\?]+)/) || url.match(/instagram\.com\/reel\/([^\/\?]+)/)
       if (postMatch) {
         const embedUrl = `https://www.instagram.com/p/${postMatch[1]}/embed/`
-        return NextResponse.json({
-          html: `<iframe src="${embedUrl}" style="width: 100%; min-height: 500px; border: none; border-radius: 12px;" scrolling="no" allowtransparency="true"></iframe>`,
-        })
+        return htmlResponse(
+          `<iframe src="${embedUrl}" style="width: 100%; min-height: 500px; border: none; border-radius: 12px;" scrolling="no" allowtransparency="true"></iframe>`
+        )
       }
     }
   } catch {
@@ -108,7 +113,7 @@ export async function GET(req: NextRequest) {
     // For non-oEmbed platforms (like news articles), create a simple link preview card
     try {
       // Fetch the page to get Open Graph meta tags
-      const response = await fetch(url, {
+      const response = await safeFetch(url, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
           'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
@@ -122,7 +127,7 @@ export async function GET(req: NextRequest) {
         // Only process if it's HTML
         if (contentType.includes('text/html')) {
           try {
-            const html = await response.text()
+            const html = await readLimitedText(response)
           
             // Extract head section for faster processing (meta tags are usually in head)
             const headMatch = html.match(/<head[^>]*>([\s\S]*?)<\/head>/i)
@@ -288,7 +293,7 @@ export async function GET(req: NextRequest) {
         </div>
         </a>`
         
-            return NextResponse.json({ html: cardHtml })
+            return htmlResponse(cardHtml)
           } catch (parseError) {
             console.error('Error parsing HTML:', parseError)
             // Continue to fallback
@@ -313,21 +318,21 @@ export async function GET(req: NextRequest) {
           ${domain}
         </div>
       </a>`
-      return NextResponse.json({ html: cardHtml })
+      return htmlResponse(cardHtml)
     } catch {
       // Final fallback
       const escapedUrl = escapeHtml(url)
-      return NextResponse.json({
-        html: `<a href="${escapedUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration: none; display: block; border: 1px solid #e1e8ed; border-radius: 12px; padding: 12px; max-width: 550px; margin: 0 auto; background: white; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f7f9fa'" onmouseout="this.style.backgroundColor='white'">
+      return htmlResponse(
+        `<a href="${escapedUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration: none; display: block; border: 1px solid #e1e8ed; border-radius: 12px; padding: 12px; max-width: 550px; margin: 0 auto; background: white;">
           <div style="color: #1da1f2; word-break: break-all;">${escapedUrl}</div>
-        </a>`,
-      })
+        </a>`
+      )
     }
   }
 
   try {
     const embedUrl = getEmbedUrl(url, endpoint)
-    const response = await fetch(embedUrl, {
+    const response = await safeFetch(embedUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; GiftApp/1.0)',
       },
@@ -366,7 +371,7 @@ export async function GET(req: NextRequest) {
         }
       }
 
-      return NextResponse.json({ html })
+      return htmlResponse(html)
     } else {
       return NextResponse.json({ error: 'No embed HTML returned' }, { status: 404 })
     }
@@ -385,14 +390,14 @@ export async function GET(req: NextRequest) {
           ${domain}
         </div>
       </a>`
-      return NextResponse.json({ html: cardHtml })
+      return htmlResponse(cardHtml)
     } catch {
       const escapedUrl = escapeHtml(url)
-      return NextResponse.json({
-        html: `<a href="${escapedUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration: none; display: block; border: 1px solid #e1e8ed; border-radius: 12px; padding: 12px; max-width: 550px; margin: 0 auto; background: white; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f7f9fa'" onmouseout="this.style.backgroundColor='white'">
+      return htmlResponse(
+        `<a href="${escapedUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration: none; display: block; border: 1px solid #e1e8ed; border-radius: 12px; padding: 12px; max-width: 550px; margin: 0 auto; background: white;">
           <div style="color: #1da1f2; word-break: break-all;">${escapedUrl}</div>
-        </a>`,
-      })
+        </a>`
+      )
     }
   }
 }
