@@ -15,7 +15,6 @@ const changelog = [
   'Added voice message recording feature',
   'Enhanced news article embeds with image, title, and description previews',
   'Create gift button now disabled during recording with helpful message',
-  'Improved subscribe button validation - disabled when email is empty',
   'Added link embed previews for articles, videos, and social media',
 ]
 
@@ -27,8 +26,8 @@ export default function ChangelogPage() {
           <Logo />
         </div>
         
-        <div className="flex items-center justify-between mb-6 sm:mb-8">
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-[var(--present-orange)]">Changelog</h1>
+        <div className="flex items-center justify-between gap-4 mb-6 sm:mb-8">
+          <h1 className="text-3xl sm:text-4xl font-bold text-[var(--present-orange)]">Changelog</h1>
           <Link
             href="/"
             className="text-sm sm:text-base text-neutral-600 hover:text-neutral-800 transition-colors"

@@ -13,7 +13,6 @@ export default function ImagePage() {
         width: `${cardWidth}px`,
         height: `${cardHeight}px`,
         margin: '0 auto',
-        border: '1px solid black',
         gap: '70px',
       }}
     >

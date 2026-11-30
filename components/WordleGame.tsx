@@ -32,7 +32,7 @@ export default function WordleGame({ word, hint, openedAt }: WordleGameProps) {
 
   const MAX_GUESSES = 6
   const WORD_LENGTH = 5
-  const targetWord = word.toUpperCase().slice(0, WORD_LENGTH).replace(/[^A-Z]/g, '').padEnd(WORD_LENGTH, 'A').slice(0, WORD_LENGTH)
+  const targetWord = word.toUpperCase().replace(/[^A-Z]/g, '').slice(0, WORD_LENGTH)
 
   useEffect(() => {
     if (guesses.length > 0 && guesses[guesses.length - 1].toUpperCase() === targetWord) {
@@ -48,44 +48,48 @@ export default function WordleGame({ word, hint, openedAt }: WordleGameProps) {
     }
   }, [guesses, targetWord])
 
+  const scoreGuess = useCallback((guess: string): Array<'correct' | 'present' | 'absent'> => {
+    const result: Array<'correct' | 'present' | 'absent'> = Array(WORD_LENGTH).fill('absent')
+    const remaining: Record<string, number> = {}
+    for (const letter of targetWord) remaining[letter] = (remaining[letter] || 0) + 1
+    for (let i = 0; i < WORD_LENGTH; i += 1) {
+      if (guess[i] === targetWord[i]) {
+        result[i] = 'correct'
+        remaining[guess[i]] -= 1
+      }
+    }
+    for (let i = 0; i < WORD_LENGTH; i += 1) {
+      if (result[i] === 'correct') continue
+      if ((remaining[guess[i]] || 0) > 0) {
+        result[i] = 'present'
+        remaining[guess[i]] -= 1
+      }
+    }
+    return result
+  }, [targetWord])
+
   const submitGuess = useCallback(() => {
     if (gameOver || guesses.length >= MAX_GUESSES || currentGuess.length !== WORD_LENGTH) return
 
     const guess = currentGuess.toUpperCase()
+    const scored = scoreGuess(guess)
     setGuesses([...guesses, guess])
-    
-    // Update letter states
+
     const newStates = { ...letterStates }
-    const targetArray = targetWord.split('')
-    const guessArray = guess.split('')
-    
-    // First pass: mark correct positions
-    guessArray.forEach((letter, i) => {
-      if (letter === targetArray[i]) {
-        newStates[letter] = 'correct'
+    guess.split('').forEach((letter, index) => {
+      const mark = scored[index]
+      const previous = newStates[letter]
+      if (mark === 'correct' || !previous || (mark === 'present' && previous === 'absent')) {
+        newStates[letter] = mark
       }
     })
-    
-    // Second pass: mark present letters (not in correct position)
-    guessArray.forEach((letter, i) => {
-      if (letter !== targetArray[i] && targetArray.includes(letter)) {
-        if (newStates[letter] !== 'correct') {
-          newStates[letter] = 'present'
-        }
-      } else if (!targetArray.includes(letter)) {
-        newStates[letter] = 'absent'
-      }
-    })
-    
+
     setLetterStates(newStates)
     setCurrentGuess('')
-    // Refocus input after submit
-    setTimeout(() => {
-      if (inputRef.current && !gameOver) {
-        inputRef.current.focus()
-      }
+    window.setTimeout(() => {
+      if (inputRef.current && !gameOver) inputRef.current.focus()
     }, 100)
-  }, [currentGuess, guesses, gameOver, targetWord, letterStates])
+  }, [currentGuess, guesses, gameOver, letterStates, scoreGuess])
 
   const handleKeyPress = useCallback((key: string) => {
     if (gameOver || guesses.length >= MAX_GUESSES) return
@@ -106,6 +110,9 @@ export default function WordleGame({ word, hint, openedAt }: WordleGameProps) {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target === inputRef.current) return
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
       if (e.key === 'Enter' || e.key === 'Backspace' || /^[A-Za-z]$/.test(e.key)) {
         e.preventDefault()
         handleKeyPress(e.key)
@@ -116,17 +123,11 @@ export default function WordleGame({ word, hint, openedAt }: WordleGameProps) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [handleKeyPress])
 
-  const getLetterColor = (letter: string, index: number, guess: string) => {
-    const targetArray = targetWord.split('')
-    const guessArray = guess.split('')
-    
-    if (guessArray[index] === targetArray[index]) {
-      return 'bg-green-500 text-white'
-    } else if (targetArray.includes(guessArray[index])) {
-      return 'bg-yellow-500 text-white'
-    } else {
-      return 'bg-neutral-300 text-neutral-800'
-    }
+  const getLetterColor = (_letter: string, index: number, guess: string) => {
+    const mark = scoreGuess(guess)[index]
+    if (mark === 'correct') return 'bg-green-600 text-white border-green-600'
+    if (mark === 'present') return 'bg-yellow-500 text-neutral-950 border-yellow-500'
+    return 'bg-neutral-300 text-neutral-800 border-neutral-300'
   }
 
   const rows = []
@@ -170,6 +171,7 @@ export default function WordleGame({ word, hint, openedAt }: WordleGameProps) {
         <div className="mb-4">
           {!showHint ? (
             <button
+              type="button"
               onClick={() => setShowHint(true)}
               className="w-full px-4 py-2 bg-blue-50 border-2 border-blue-300 rounded-lg text-blue-700 hover:bg-blue-100 transition-colors text-sm font-semibold"
             >
@@ -231,6 +233,7 @@ export default function WordleGame({ word, hint, openedAt }: WordleGameProps) {
               spellCheck="false"
             />
             <button
+              type="button"
               onClick={submitGuess}
               disabled={currentGuess.length !== WORD_LENGTH}
               className="w-full px-4 py-3 bg-[var(--present-orange)] text-white font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"

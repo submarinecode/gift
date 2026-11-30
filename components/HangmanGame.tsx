@@ -13,22 +13,17 @@ export default function HangmanGame({ word }: HangmanGameProps) {
 
   const MAX_WRONG_GUESSES = 6
   const normalizedWord = word.toUpperCase().replace(/[^A-Z0-9\s]/g, '')
-  const uniqueLetters = new Set(normalizedWord.replace(/\s/g, '').split(''))
+  const uniqueLetterCount = new Set(normalizedWord.replace(/\s/g, '').split('')).size
 
   useEffect(() => {
-    // Check win condition
-    const guessedUniqueLetters = new Set(
-      Array.from(guessedLetters).filter((letter) => uniqueLetters.has(letter))
-    )
-    if (guessedUniqueLetters.size === uniqueLetters.size && uniqueLetters.size > 0) {
+    const guessedNeeded = Array.from(guessedLetters).filter((letter) => normalizedWord.includes(letter) && letter !== ' ').length
+    if (uniqueLetterCount > 0 && guessedNeeded >= uniqueLetterCount) {
       setGameOver('won')
     }
-
-    // Check lose condition
     if (wrongGuesses >= MAX_WRONG_GUESSES) {
       setGameOver('lost')
     }
-  }, [guessedLetters, wrongGuesses, uniqueLetters])
+  }, [guessedLetters, wrongGuesses, normalizedWord, uniqueLetterCount])
 
   const handleGuess = (letter: string) => {
     if (gameOver || guessedLetters.has(letter)) return
@@ -117,9 +112,10 @@ export default function HangmanGame({ word }: HangmanGameProps) {
             const isCorrect = isGuessed && normalizedWord.includes(letter)
 
             return (
-              <button
-                key={letter}
-                onClick={() => handleGuess(letter)}
+                <button
+                  key={letter}
+                  type="button"
+                  onClick={() => handleGuess(letter)}
                 disabled={isGuessed || gameOver !== null}
                 className={`p-2 rounded-lg font-semibold text-sm transition-all ${
                   isCorrect

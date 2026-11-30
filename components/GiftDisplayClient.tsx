@@ -9,10 +9,10 @@ import HangmanGame from './HangmanGame'
 import WordleGame from './WordleGame'
 import CrosswordGame from './CrosswordGame'
 import RiddleGame from './RiddleGame'
-import { Gift } from '@/lib/types'
+import { ClientGift } from '@/lib/publicGift'
 
 interface GiftDisplayClientProps {
-  gift: Gift
+  gift: ClientGift
 }
 
 export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
@@ -23,8 +23,9 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
   const [hoursTimeLeft, setHoursTimeLeft] = useState<number | null>(null)
   const [passcode, setPasscode] = useState<string>('')
   const [passcodeError, setPasscodeError] = useState<string | null>(null)
+  const [checkingPasscode, setCheckingPasscode] = useState(false)
   // Always start locked if there's a passcode (resets on refresh)
-  const [isUnlocked, setIsUnlocked] = useState(!gift.passcode)
+  const [isUnlocked, setIsUnlocked] = useState(!gift.locked)
   const bombTimerRef = useRef<NodeJS.Timeout | null>(null)
   const hoursTimerRef = useRef<NodeJS.Timeout | null>(null)
 
@@ -149,7 +150,7 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
   }
 
   // Show passcode unlock screen if gift is locked
-  if (gift.passcode && !isUnlocked) {
+  if (gift.locked && !isUnlocked) {
     return (
       <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
         <div className="glass rounded-2xl p-6 sm:p-8 text-center max-w-md w-full">
@@ -162,14 +163,17 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
           </div>
           
           <div className="space-y-4">
-            <div className="flex gap-3 justify-center">
+            <div className="flex gap-2 sm:gap-3 justify-center" role="group" aria-label="Passcode">
               {[0, 1, 2, 3].map((index) => (
                 <input
                   key={index}
                   type="text"
                   inputMode="numeric"
+                  autoComplete="off"
                   maxLength={1}
+                  aria-label={`Digit ${index + 1} of 4`}
                   value={passcode[index] || ''}
+                  disabled={checkingPasscode}
                   onChange={(e) => {
                     const value = e.target.value.replace(/\D/g, '')
                     if (value.length <= 1) {
@@ -178,24 +182,33 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
                       const updatedPasscode = newPasscode.join('').slice(0, 4)
                       setPasscode(updatedPasscode)
                       setPasscodeError(null)
-                      // Auto-focus next input
                       if (value && index < 3) {
                         const nextInput = document.querySelector(`input[data-unlock-index="${index + 1}"]`) as HTMLInputElement
                         nextInput?.focus()
                       }
-                      // Auto-submit when 4 digits entered
                       if (updatedPasscode.length === 4) {
-                        setTimeout(() => {
-                          if (updatedPasscode === gift.passcode) {
-                            setIsUnlocked(true)
-                            setPasscodeError(null)
-                          } else {
+                        setCheckingPasscode(true)
+                        void fetch(`/api/gifts/${gift.id}`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ action: 'unlock', passcode: updatedPasscode }),
+                        })
+                          .then(async (res) => {
+                            if (res.ok) {
+                              setIsUnlocked(true)
+                              setPasscodeError(null)
+                              return
+                            }
                             setPasscodeError('Incorrect passcode')
                             setPasscode('')
-                            const firstInput = document.querySelector(`input[data-unlock-index="0"]`) as HTMLInputElement
+                            const firstInput = document.querySelector('input[data-unlock-index="0"]') as HTMLInputElement
                             firstInput?.focus()
-                          }
-                        }, 100)
+                          })
+                          .catch(() => {
+                            setPasscodeError('Could not check the passcode. Try again.')
+                            setPasscode('')
+                          })
+                          .finally(() => setCheckingPasscode(false))
                       }
                     }
                   }}
@@ -206,7 +219,7 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
                     }
                   }}
                   data-unlock-index={index}
-                  className="w-16 h-16 glass rounded-xl text-center text-2xl font-bold text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50 [&:focus::placeholder]:opacity-0"
+                  className="w-12 h-14 sm:w-16 sm:h-16 glass rounded-xl text-center text-2xl font-bold text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[var(--present-orange)]/50 [&:focus::placeholder]:opacity-0"
                   placeholder="•"
                   autoFocus={index === 0}
                 />
@@ -246,8 +259,8 @@ export default function GiftDisplayClient({ gift }: GiftDisplayClientProps) {
     <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
       {/* Timer text in top right */}
       {timerText && (
-        <div className="fixed top-4 right-4 z-40 glass rounded-lg px-4 py-2">
-          <p className="text-sm font-semibold text-neutral-800">{timerText}</p>
+        <div className="fixed top-4 right-4 z-40 glass rounded-lg px-3 py-2 max-w-[calc(100%-2rem)]">
+          <p className="text-xs sm:text-sm font-semibold text-neutral-800">{timerText}</p>
         </div>
       )}
       <UnwrapAnimation

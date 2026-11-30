@@ -5,11 +5,11 @@ interface Props {
   wrapperColor: string
   ribbonColor: string
   size?: number
-  pulsing?: boolean
   noShadow?: boolean
+  decorative?: boolean
 }
 
-export default function GiftBox({ wrapperColor, ribbonColor, size = 240, pulsing = true, noShadow = false }: Props) {
+export default function GiftBox({ wrapperColor, ribbonColor, size = 240, noShadow = false, decorative = false }: Props) {
   const dimension = useMemo(() => ({ width: size, height: size }), [size])
   // Calculate border radius proportionally (rounded-3xl is 24px, default size is 240px, so ratio is 0.1)
   const borderRadius = useMemo(() => size * 0.1, [size])
@@ -19,7 +19,8 @@ export default function GiftBox({ wrapperColor, ribbonColor, size = 240, pulsing
     <div
       className={`relative select-none`}
       style={{ width: dimension.width, height: dimension.height }}
-      aria-label="Gift box"
+      aria-hidden={decorative || undefined}
+      aria-label={decorative ? undefined : 'Gift box'}
     >
       {/* Box */}
       <div
@@ -58,7 +59,9 @@ export default function GiftBox({ wrapperColor, ribbonColor, size = 240, pulsing
 }
 
 function shade(hex: string, percent: number) {
-  const f = parseInt(hex.slice(1), 16)
+  const clean = hex.replace('#', '')
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '#CC5500'
+  const f = parseInt(clean, 16)
   const t = percent < 0 ? 0 : 255
   const p = Math.abs(percent) / 100
   const R = f >> 16

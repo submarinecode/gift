@@ -1,35 +1,24 @@
 import { kv as vercelKV } from '@vercel/kv'
 
-// Check if KV environment variables are present
-// Vercel KV uses KV_REST_API_URL and KV_REST_API_TOKEN
-const hasKV = !!(process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN)
-
-// In production (Vercel), we should use KV, not memory fallback
-const isProduction = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production'
-const isLocalDev = !isProduction
-
-let kv: typeof vercelKV | undefined
-
-if (hasKV) {
-  try {
-    kv = vercelKV
-  } catch (error) {
-    console.error('Failed to initialize KV:', error)
-    if (isProduction) {
-      throw new Error('KV initialization failed in production. Please check your Vercel KV configuration.')
-    }
+export class StorageError extends Error {
+  constructor(message = 'Gift storage is unavailable.') {
+    super(message)
+    this.name = 'StorageError'
   }
-} else if (isProduction) {
-  // In production without KV, we should fail loudly
-  console.error('KV environment variables not found in production!')
-  console.error('Required: KV_REST_API_URL and KV_REST_API_TOKEN')
-  throw new Error('Vercel KV is not configured. Please set KV_REST_API_URL and KV_REST_API_TOKEN in your Vercel project settings.')
 }
 
-// Minimal in-memory fallback ONLY for local development
+// Vercel sets VERCEL=1 in production and preview runtimes.
+// NODE_ENV is also "production" during `next build` and local `next start`,
+// so it must not be used to decide whether storage is required.
+const isVercelRuntime = process.env.VERCEL === '1'
+const allowMemory = !isVercelRuntime
+
+const hasKV = Boolean(process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN)
+const kv = hasKV ? vercelKV : undefined
+
 interface MemoryEntry {
   value: unknown
-  expiresAt?: number // timestamp in milliseconds
+  expiresAt?: number
 }
 
 const memory = new Map<string, MemoryEntry>()
@@ -37,6 +26,14 @@ const memory = new Map<string, MemoryEntry>()
 function isExpired(entry: MemoryEntry): boolean {
   if (!entry.expiresAt) return false
   return Date.now() > entry.expiresAt
+}
+
+function unavailable(): never {
+  throw new StorageError(
+    hasKV
+      ? 'Gift storage is unavailable.'
+      : 'Gift storage is not configured. Set KV_REST_API_URL and KV_REST_API_TOKEN.'
+  )
 }
 
 export async function kvSet<T>(key: string, value: T, ttlSeconds?: number): Promise<void> {
@@ -50,21 +47,13 @@ export async function kvSet<T>(key: string, value: T, ttlSeconds?: number): Prom
       return
     } catch (error) {
       console.error('KV set failed:', error)
-      if (isProduction) {
-        throw error
-      }
-      // Only fall back to memory in local dev
-      console.warn('Falling back to memory storage (local dev only)')
+      if (!allowMemory) unavailable()
     }
+  } else if (!allowMemory) {
+    unavailable()
   }
-  
-  // Only use memory fallback in local development
-  if (!isLocalDev) {
-    throw new Error('Storage unavailable: KV not configured and not in local development mode')
-  }
-  
-  // Store in memory with expiration timestamp if TTL is provided
-  const expiresAt = ttlSeconds ? Date.now() + (ttlSeconds * 1000) : undefined
+
+  const expiresAt = ttlSeconds ? Date.now() + ttlSeconds * 1000 : undefined
   memory.set(key, { value, expiresAt })
 }
 
@@ -74,59 +63,36 @@ export async function kvGet<T>(key: string): Promise<T | null> {
       return (await kv.get(key)) as T | null
     } catch (error) {
       console.error('KV get failed:', error)
-      if (isProduction) {
-        throw error
-      }
-      // Only fall back to memory in local dev
-      console.warn('Falling back to memory storage (local dev only)')
+      if (!allowMemory) unavailable()
     }
+  } else if (!allowMemory) {
+    unavailable()
   }
-  
-  // Only use memory fallback in local development
-  if (!isLocalDev) {
-    return null
-  }
-  
+
   const entry = memory.get(key)
   if (!entry) return null
-  
-  // Check if expired and remove if so
   if (isExpired(entry)) {
     memory.delete(key)
     return null
   }
-  
   return entry.value as T
 }
 
-export async function kvIncr(key: string) {
+export async function kvIncr(key: string): Promise<number> {
   if (kv) {
     try {
       return await kv.incr(key)
     } catch (error) {
       console.error('KV incr failed:', error)
-      if (isProduction) {
-        throw error
-      }
-      // Only fall back to memory in local dev
-      console.warn('Falling back to memory storage (local dev only)')
+      if (!allowMemory) unavailable()
     }
+  } else if (!allowMemory) {
+    unavailable()
   }
-  
-  // Only use memory fallback in local development
-  if (!isLocalDev) {
-    throw new Error('Storage unavailable: KV not configured and not in local development mode')
-  }
-  
+
   const entry = memory.get(key)
-  let currentValue = 0
-  
-  if (entry && !isExpired(entry)) {
-    currentValue = Number(entry.value ?? 0)
-  }
-  
+  const currentValue = entry && !isExpired(entry) ? Number(entry.value ?? 0) : 0
   const newValue = currentValue + 1
   memory.set(key, { value: newValue })
   return newValue
 }
-
