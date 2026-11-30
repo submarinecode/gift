@@ -39,7 +39,11 @@ function StatusCard({ title, body }: { title: string; body: string }) {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params
-  const { gift } = await loadGift(id)
+  const { gift, unavailable } = await loadGift(id)
+
+  if (unavailable) {
+    return { title: 'Gifts unavailable - gift' }
+  }
 
   if (!gift) {
     return { title: 'Gift not found - gift' }
